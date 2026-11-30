@@ -269,6 +269,7 @@ if [ "$ARCH" = "aarch64" ]; then
     export VN_DEBUG=vtest
     export GALLIUM_DRIVER=virpipe
     export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
+	export MALI_ZINK_KOPPER_WAYLAND=1
 fi
 
 
