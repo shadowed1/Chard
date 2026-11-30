@@ -580,6 +580,7 @@ FILES=(
 	"bin/chard_bindfs.sh|$CHARD_ROOT/bin/chard_bindfs|1"
 	"bin/chard_hidraw.sh|$CHARD_ROOT/bin/chard_hidraw|1"
 	"bin/chard_virtio.sh|$CHARD_ROOT/bin/chard_virtio|1"
+	"bin/vulkan_for_mali.sh|$CHARD_ROOT/bin/vulkan_for_mali|1"
 )
 
 for entry in "${FILES[@]}"; do
@@ -1131,6 +1132,7 @@ EOF
     							xdg-mime default org.gnome.Nautilus.desktop application/x-gnome-saved-search 2>/dev/null
 				                /bin/chard_downgrade_bwrap_flatpak 2>/dev/null
 								/bin/chard_bindfs 2>/dev/null
+								/bin/vulkan_for_mali 2>/dev/null
 								#/bin/chard_svg 2>/dev/null
 				                "
 				            /bin/error_color
