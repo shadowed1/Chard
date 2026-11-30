@@ -1885,6 +1885,7 @@ checkpoint_174() {
 run_checkpoint 174 "virtio" checkpoint_174
 
 checkpoint_175() {
+    groupmod -g 27 video
     ARCH="$(uname -m)"
     if [[ "$ARCH" == "aarch64" || "$ARCH" == "arm64" ]]; then
         retry_pacman "sudo pacman -S --needed --noconfirm git base-devel cmake ninja meson python patchelf pkgconf curl wayland wayland-protocols libdrm libxcb libx11 libxrandr xcb-util xcb-util-keysyms vulkan-icd-loader vulkan-tools shaderc spirv-tools glslang mesa mesa-utils xorg-xwayland xorg-xdpyinfo xorg-xwininfo xorg-xwd xxhash"
