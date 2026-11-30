@@ -49,7 +49,8 @@ ARCH="$(uname -m)"
         tools/install.sh all
         tools/check-installed.sh
         cd
-        rm -rf mali-native 2>/dev/null
+        #rm -rf mali-native 2>/dev/null
+        /bin/chard_sommelier_patch
     else
         echo
         echo "${BLUE}Not ARM64 system ($ARCH), skipping. ${RESET}"
