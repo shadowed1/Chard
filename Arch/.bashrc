@@ -248,8 +248,8 @@ if [ "$ARCH" = "aarch64" ]; then
     BASE_DIR="/usr/local/lib/mali-native"
     ICD_JSON="$BASE_DIR/mali_icd.json"
     LAYER_DIR="$BASE_DIR/layers"
-
-    export SDL_VIDEODRIVER=wayland
+    export SDL_VIDEODRIVER=wayland,x11
+    export SDL_VIDEO_DRIVER=wayland,x11
     export DISPLAY="${DISPLAY:-:0}"
     export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
     export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
