@@ -500,10 +500,10 @@ case "$cmd" in
 		if [ -s "$VERSION_FILE" ]; then
 		    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
 		
-		    if [ "$CHROMEOS_VERSION" -lt 106 ]; then
+		    #if [ "$CHROMEOS_VERSION" -lt 106 ]; then
 		        sudo chown -E $USER:video /dev/dri/card0
 		        sudo chown -E $USER:video /dev/dri/renderD128
-		    fi
+		    #fi
 		fi
 
 		
@@ -711,10 +711,10 @@ case "$cmd" in
 		if [ -s "$VERSION_FILE" ]; then
 		    CHROMEOS_VERSION="$(cat "$VERSION_FILE")"
 		
-		    if [ "$CHROMEOS_VERSION" -lt 106 ]; then
+		    #if [ "$CHROMEOS_VERSION" -lt 106 ]; then
 		        sudo chown root:video /dev/dri/card0
 		        sudo chown root:video /dev/dri/renderD128
-		    fi
+		    #fi
 		fi
         ;;
     chariot)
