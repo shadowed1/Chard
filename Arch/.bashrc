@@ -243,32 +243,61 @@ export LIBVA_DRIVER_NAME="$LIBVA_DRIVER_NAME"
 export LIBVA_DISPLAY="drm"
 export LIBGL_DRIVERS_PATH="$LIBGL_DRIVERS_PATH"
 export LIBEGL_DRIVERS_PATH="$LIBEGL_DRIVERS_PATH"
-##################################################################################################
 
 if [ "$ARCH" = "aarch64" ]; then
-	BASE_DIR="/usr/local/lib/mali-native"
-	ICD_JSON="$BASE_DIR/mali_icd.json"
-	LAYER_DIR="$BASE_DIR/layers"
-	export VK_DRIVER_FILES="$ICD_JSON"
-	export VK_ICD_FILENAMES="$ICD_JSON"
-    # Thanks to NA1LYK for implementing this logic. I am adding their mali-vk and mali-gl logic
-	if [ -d "$LAYER_DIR" ]; then
-		if [ -n "${VK_ADD_IMPLICIT_LAYER_PATH:-}" ]; then
-		    export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR:$VK_ADD_IMPLICIT_LAYER_PATH"
-		else
-		    export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR"
-		fi
-	fi
-	unset VN_DEBUG
+    BASE_DIR="/usr/local/lib/mali-native"
+    ICD_JSON="$BASE_DIR/mali_icd.json"
+    LAYER_DIR="$BASE_DIR/layers"
+
     export SDL_VIDEODRIVER=wayland
-    export MESA_LOADER_DRIVER_OVERRIDE=virtio_gpu
-    unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER
     export DISPLAY="${DISPLAY:-:0}"
     export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
-    export VN_DEBUG=vtest
-    export GALLIUM_DRIVER=virpipe
     export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
-	export MALI_ZINK_KOPPER_WAYLAND=1
+    export MALI_ZINK_KOPPER_WAYLAND=1
+    unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE VN_DEBUG
+    CHARD_VK_BACKEND=default
+    if [ -f "$ICD_JSON" ]; then
+        export VK_DRIVER_FILES="$ICD_JSON"
+        export VK_ICD_FILENAMES="$ICD_JSON"
+        if [ -d "$LAYER_DIR" ]; then
+            export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR${VK_ADD_IMPLICIT_LAYER_PATH:+:$VK_ADD_IMPLICIT_LAYER_PATH}"
+        fi
+        CHARD_VK_BACKEND=mali
+    else
+        _venus=$(ls /usr/share/vulkan/icd.d/virtio_icd*.json 2>/dev/null | head -1)
+        if [ -n "$_venus" ] && [ -S "$VTEST_SOCKET_NAME" ]; then
+            export VK_DRIVER_FILES="$_venus"
+            export VK_ICD_FILENAMES="$_venus"
+            export VN_DEBUG=vtest
+            CHARD_VK_BACKEND=venus
+        else
+            unset VK_DRIVER_FILES VK_ICD_FILENAMES
+        fi
+        unset _venus
+    fi
+
+    _gl="${CHARD_GL:-auto}"
+    if [ "$_gl" = auto ]; then
+        if [ -S "$VTEST_SOCKET_NAME" ]; then _gl=virgl
+        elif [ "$CHARD_VK_BACKEND" != default ]; then _gl=zink
+        else _gl=sw
+        fi
+    fi
+    case "$_gl" in
+        virgl)
+            export GALLIUM_DRIVER=virpipe
+            ;;
+        zink)
+            export MESA_LOADER_DRIVER_OVERRIDE=zink
+            export GALLIUM_DRIVER=zink
+            export LIBGL_ALWAYS_SOFTWARE=1
+            ;;
+        sw)
+            export LIBGL_ALWAYS_SOFTWARE=1
+            ;;
+    esac
+    export CHARD_VK_BACKEND CHARD_GL_BACKEND="$_gl"
+    unset _gl
 fi
 
 
