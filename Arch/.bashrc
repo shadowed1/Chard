@@ -250,7 +250,7 @@ if [ "$ARCH" = "aarch64" ]; then
 	LAYER_DIR="$BASE_DIR/layers"
 	export VK_DRIVER_FILES="$ICD_JSON"
 	export VK_ICD_FILENAMES="$ICD_JSON"
-    # Thanks to NA1LYK for implementing this logic
+    # Thanks to NA1LYK for implementing this logic. I am adding their mali-vk and mali-gl logic
 	if [ -d "$LAYER_DIR" ]; then
 		if [ -n "${VK_ADD_IMPLICIT_LAYER_PATH:-}" ]; then
 		    export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR:$VK_ADD_IMPLICIT_LAYER_PATH"
