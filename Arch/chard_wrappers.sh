@@ -421,7 +421,8 @@ ARCH="$(uname -m)"
         fi
     fi
     unset VN_DEBUG
-    export SDL_VIDEODRIVER=wayland
+    export SDL_VIDEODRIVER=wayland,x11
+    export SDL_VIDEO_DRIVER=wayland,x11
     export MESA_LOADER_DRIVER_OVERRIDE=zink
     export LIBGL_ALWAYS_SOFTWARE=1 
     export DISPLAY="${DISPLAY:-:0}"
