@@ -372,7 +372,7 @@ alias xfce4-settings-editor='chard_xfce4 xfce4-settings-editor'
 alias xfce4-settings-manager='chard_xfce4 xfce4-settings-manager'
 alias xfce4-taskmanager='chard_xfce4 xfce4-taskmanager'
 alias xfce4-terminal='chard_xfce4 xfce4-terminal'
-alias powercontrol-gui='chard_xfce4 powercontrol-gui'
+#alias powercontrol-gui='chard_xfce4 powercontrol-gui'
 # chard_gpusr
 alias rec='/bin/chard_gpusr'
 
