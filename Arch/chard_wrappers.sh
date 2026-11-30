@@ -408,16 +408,28 @@ mkdir -p "$LWJGL_TMPDIR"
 chmod 700 "$LWJGL_TMPDIR"
 ARCH="$(uname -m)"
   if [ "$ARCH" = "aarch64" ]; then
-    unset MESA_LOADER_DRIVER_OVERRIDE
-    export LIBGL_ALWAYS_SOFTWARE=1
-    export GALLIUM_DRIVER=virpipe
-    export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
-    export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
-    export VK_ICD_FILENAMES=$VK_DRIVER_FILES
-    export VN_DEBUG=vtest
+    BASE_DIR="/usr/local/lib/mali-native"
+    ICD_JSON="$BASE_DIR/mali_icd.json"
+    LAYER_DIR="$BASE_DIR/layers"
+    export VK_DRIVER_FILES="$ICD_JSON"
+    export VK_ICD_FILENAMES="$ICD_JSON"
+    if [ -d "$LAYER_DIR" ]; then
+        if [ -n "${VK_ADD_IMPLICIT_LAYER_PATH:-}" ]; then
+            export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR:$VK_ADD_IMPLICIT_LAYER_PATH"
+        else
+            export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR"
+        fi
+    fi
+    unset VN_DEBUG
+    export SDL_VIDEODRIVER=wayland
+    export MESA_LOADER_DRIVER_OVERRIDE=zink
+    export LIBGL_ALWAYS_SOFTWARE=1 
     export DISPLAY="${DISPLAY:-:0}"
-    export MOZ_WEBRENDER=1
-    export MOZ_ACCELERATED=1
+    export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
+    export VN_DEBUG=vtest
+    export GALLIUM_DRIVER=zink
+    export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
+    export MALI_ZINK_KOPPER_WAYLAND=1
   fi
 WINE_UID=$(id -u "$CHARD_USER")
 WINE_GID=$(id -g "$CHARD_USER")
@@ -425,6 +437,15 @@ WINE_TMP="/tmp/.wine-${WINE_UID}"
 mkdir -p "$WINE_TMP"
 chown "$WINE_UID:$WINE_GID" "$WINE_TMP"
 chmod 700 "$WINE_TMP"
+
+if [[ -e /dev/dri/card0 ]]; then
+    sudo setfacl -Rm u:$USER:r /dev/dri/card0 2>/dev/null
+    sudo setfacl -Rm g:video:r /dev/dri/card0 2>/dev/null
+fi
+if [[ -e /dev/dri/renderD128 ]]; then
+    sudo setfacl -Rm u:$USER:r /dev/dri/renderD128 2>/dev/null
+    sudo setfacl -Rm g:video:r /dev/dri/renderD128 2>/dev/null
+fi
 
 sudo setfacl -Rm u:$USER:rwx $XDG_RUNTIME_DIR 2>/dev/null
 sudo setfacl -Rm u:root:rwx $XDG_RUNTIME_DIR 2>/dev/null
@@ -503,43 +524,107 @@ if [[ "$CMD" == "run" ]]; then
     done
 fi
 
-if [[ "$CMD" == "run" ]]; then
-    FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
-        "--device=dri" \
-        "--env=WAYLAND_DISPLAY=" \
-        "--env=QT_QPA_PLATFORM=xcb" \
-        "--env=DISPLAY=${DISPLAY:-:0}" \
-        "--env=XAUTHORITY=$XAUTHORITY" \
-        "--env=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME}" \
-        "--env=LIBVA_DISPLAY=drm" \
-        "${FINAL_ARGS[@]:1}")
+
+VK_ARGS=()
+if [[ "$CMD" == "run" && "$ARCH" = "aarch64" && "${CHARD_VK:-1}" = "1" && -f "$ICD_JSON" ]]; then
+    MALI_SB="$HOME/.local/share/mali-native"
+    if [ ! -f "$MALI_SB/.synced" ] || [ "$ICD_JSON" -nt "$MALI_SB/.synced" ]; then
+        mkdir -p "$MALI_SB"
+        cp -a "$BASE_DIR/." "$MALI_SB/"
+        find "$MALI_SB" -name '*.json' -exec sed -i "s|$BASE_DIR|$MALI_SB|g" {} +
+        touch "$MALI_SB/.synced"
+    fi
+    VK_ARGS=(
+        "--filesystem=$MALI_SB:ro"
+        "--device=all"
+        "--env=VK_DRIVER_FILES=$MALI_SB/mali_icd.json"
+        "--env=VK_ICD_FILENAMES=$MALI_SB/mali_icd.json"
+        "--env=VK_ADD_IMPLICIT_LAYER_PATH=$MALI_SB/layers"
+    )
 fi
 
-env \
-    HOME="$HOME" \
-    PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native \
-    DISPLAY="${DISPLAY:-:0}" \
-    XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
-    FLATPAK_BWRAP="$FLATPAK_BWRAP" \
-    LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
-    LIBGL_DRIVERS_PATH="$LIBGL_DRIVERS_PATH" \
-    LIBEGL_DRIVERS_PATH="$LIBEGL_DRIVERS_PATH" \
-    MESA_LOADER_DRIVER_OVERRIDE="$MESA_LOADER_DRIVER_OVERRIDE" \
-    LIBVA_DRIVER_NAME="$LIBVA_DRIVER_NAME" \
-    LIBVA_DISPLAY="drm" \
-    LIBVA_DRIVERS_PATH="$LIBVA_DRIVERS_PATH" \
-    DBUS_SESSION_BUS_ADDRESS="$APP_DBUS_ADDR" \
-    XAUTHORITY="$XAUTHORITY" \
-    OBS_VKCAPTURE=1 \
-    OBS_GAMECAPTURE=1 \
-    PATH="$WRAPPED_PATH" \
-    LIBGL_ALWAYS_INDIRECT=0 \
-    GDK_SCALE="${GDK_SCALE:-1.25}" \
-    XDG_DATA_DIRS="$XDG_DATA_DIRS" \
-    WAYLAND_DISPLAY="" \
-    QT_QPA_PLATFORM=xcb \
-flatpak "${FINAL_ARGS[@]}"
+if [[ "$CMD" == "run" ]]; then
+    if [ "$ARCH" = "aarch64" ]; then
+        SW_ARGS=()
+        [ ${#VK_ARGS[@]} -eq 0 ] && SW_ARGS=("--env=PLVK_ALLOW_SOFTWARE=1")
+        FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
+            "--device=dri" \
+            "${VK_ARGS[@]}" \
+            "${SW_ARGS[@]}" \
+            "--env=WAYLAND_DISPLAY=wayland-0" \
+            "--env=QT_QPA_PLATFORM=wayland" \
+            "--env=DISPLAY=${DISPLAY:-:0}" \
+            "--env=XAUTHORITY=$XAUTHORITY" \
+            "--env=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME}" \
+            "--env=LIBVA_DISPLAY=drm" \
+            "--env=MESA_LOADER_DRIVER_OVERRIDE=${MESA_LOADER_DRIVER_OVERRIDE}" \
+            "${FINAL_ARGS[@]:1}")
+    else
+        FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
+            "--device=dri" \
+            "--env=WAYLAND_DISPLAY=" \
+            "--env=QT_QPA_PLATFORM=xcb" \
+            "--env=DISPLAY=${DISPLAY:-:0}" \
+            "--env=XAUTHORITY=$XAUTHORITY" \
+            "--env=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME}" \
+            "--env=LIBVA_DISPLAY=drm" \
+            "${FINAL_ARGS[@]:1}")
+    fi
+fi
+
+if [ "$ARCH" = "aarch64" ]; then
+    env \
+        HOME="$HOME" \
+        PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native \
+        DISPLAY="${DISPLAY:-:0}" \
+        XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+        FLATPAK_BWRAP="$FLATPAK_BWRAP" \
+        LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
+        LIBGL_DRIVERS_PATH="$LIBGL_DRIVERS_PATH" \
+        LIBEGL_DRIVERS_PATH="$LIBEGL_DRIVERS_PATH" \
+        MESA_LOADER_DRIVER_OVERRIDE="$MESA_LOADER_DRIVER_OVERRIDE" \
+        LIBVA_DRIVER_NAME="$LIBVA_DRIVER_NAME" \
+        LIBVA_DISPLAY="drm" \
+        LIBVA_DRIVERS_PATH="$LIBVA_DRIVERS_PATH" \
+        DBUS_SESSION_BUS_ADDRESS="$APP_DBUS_ADDR" \
+        XAUTHORITY="$XAUTHORITY" \
+        OBS_VKCAPTURE=1 \
+        OBS_GAMECAPTURE=1 \
+        PATH="$WRAPPED_PATH" \
+        LIBGL_ALWAYS_INDIRECT=0 \
+        GDK_SCALE="${GDK_SCALE:-1.25}" \
+        XDG_DATA_DIRS="$XDG_DATA_DIRS" \
+    flatpak "${FINAL_ARGS[@]}"
+else
+    env \
+        HOME="$HOME" \
+        PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native \
+        DISPLAY="${DISPLAY:-:0}" \
+        XDG_RUNTIME_DIR="$XDG_RUNTIME_DIR" \
+        FLATPAK_BWRAP="$FLATPAK_BWRAP" \
+        LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
+        LIBGL_DRIVERS_PATH="$LIBGL_DRIVERS_PATH" \
+        LIBEGL_DRIVERS_PATH="$LIBEGL_DRIVERS_PATH" \
+        MESA_LOADER_DRIVER_OVERRIDE="$MESA_LOADER_DRIVER_OVERRIDE" \
+        LIBVA_DRIVER_NAME="$LIBVA_DRIVER_NAME" \
+        LIBVA_DISPLAY="drm" \
+        LIBVA_DRIVERS_PATH="$LIBVA_DRIVERS_PATH" \
+        DBUS_SESSION_BUS_ADDRESS="$APP_DBUS_ADDR" \
+        XAUTHORITY="$XAUTHORITY" \
+        OBS_VKCAPTURE=1 \
+        OBS_GAMECAPTURE=1 \
+        PATH="$WRAPPED_PATH" \
+        LIBGL_ALWAYS_INDIRECT=0 \
+        GDK_SCALE="${GDK_SCALE:-1.25}" \
+        XDG_DATA_DIRS="$XDG_DATA_DIRS" \
+        WAYLAND_DISPLAY="" \
+        QT_QPA_PLATFORM=xcb \
+    flatpak "${FINAL_ARGS[@]}"
+fi
+
 sudo setfacl -Rb $XDG_RUNTIME_DIR 2>/dev/null
+sudo setfacl -Rb /dev/dri/card0 2>/dev/null
+sudo setfacl -Rb /dev/dri/renderD128 2>/dev/null
 EOF
 
 sudo chmod +x /bin/chard_flatpak
