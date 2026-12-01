@@ -107,7 +107,7 @@ PATHS_TO_ADD=(
 )
 
 LIBS_TO_ADD=(
-	"$ROOT/usr/local/lib/mali-native
+	"$ROOT/usr/local/lib/mali-native"
     "$ROOT/usr/lib64"
     "$ROOT/lib64"
     "$ROOT/usr/lib"
