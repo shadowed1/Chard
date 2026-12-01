@@ -501,8 +501,8 @@ case "$cmd" in
 		    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
 		
 		    #if [ "$CHROMEOS_VERSION" -lt 106 ]; then
-		        sudo chown -E $USER:video /dev/dri/card0
-		        sudo chown -E $USER:video /dev/dri/renderD128
+		        sudo chown -R $USER:video /dev/dri/card0
+		        sudo chown -R $USER:video /dev/dri/renderD128
 		    #fi
 		fi
 
