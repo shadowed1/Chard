@@ -1133,7 +1133,8 @@ EOF
 				                /bin/chard_downgrade_bwrap_flatpak 2>/dev/null
 								/bin/chard_bindfs 2>/dev/null
 								/bin/vulkan_for_mali 2>/dev/null
-								groupmod -g 27 video
+								sudo groupmod -g 27 video
+								sudo groupmod -g 403 hidraw
 								#/bin/chard_svg 2>/dev/null
 				                "
 				            /bin/error_color
