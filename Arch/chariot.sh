@@ -460,6 +460,7 @@ retry_pacman() {
 
 checkpoint_1() {
     sudo chown -R 1000:1000 ~/
+    sudo chmod 1777 /dev/shm 2>/dev/null
 }
 run_checkpoint 1 "sudo chown -R 1000:1000 ~/" checkpoint_1
 
