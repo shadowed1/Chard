@@ -647,6 +647,7 @@ case "$cmd" in
                 sudo chown -R 1000:1000 /run/chrome/dconf 2>/dev/null
                 sudo chmod 770 /run/chrome/pulse 2>/dev/null
                 sudo setfacl -Rm u:1000:rwx /root 2>/dev/null
+				sudo chmod 1777 /dev/shm 2>/dev/null
                 [ -f \"\$HOME/.bashrc\" ] && source \"\$HOME/.bashrc\" 2>/dev/null
                 [ -f \"\$HOME/.smrt_env.sh\" ] && source \"\$HOME/.smrt_env.sh\"
                 #cd ~/
