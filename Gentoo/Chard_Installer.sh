@@ -1481,16 +1481,16 @@ case "$GPU_TYPE" in
         VIDEO_CARDS="nouveau nvk"
         ;;
     mali)
-        VIDEO_CARDS="virgl panfrost panthor"
+        VIDEO_CARDS="panfrost panthor"
         ;;
     adreno)
-        VIDEO_CARDS="virgl freedreno"
+        VIDEO_CARDS="freedreno"
         ;;
     mediatek)
-        VIDEO_CARDS="virgl panfrost panthor"
+        VIDEO_CARDS="panfrost panthor"
         ;;
     vivante)
-        VIDEO_CARDS="virgl etnaviv"
+        VIDEO_CARDS="etnaviv"
         ;;
     asahi)
         VIDEO_CARDS="asahi"
@@ -1513,7 +1513,7 @@ case "$GPU_TYPE" in
         USE_FLAGS+=" video_cards_intel vaapi vdpau vulkan"
         ;;
     mediatek)
-        USE_FLAGS+=" video_cards_virgl video_cards_panthor video_cards_panfrost vulkan"
+        USE_FLAGS+=" video_cards_panthor video_cards_panfrost vulkan"
 esac
 
 sudo tee "$MAKECONF_FILE" > /dev/null <<EOF
