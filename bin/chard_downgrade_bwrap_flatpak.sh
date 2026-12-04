@@ -1,3 +1,13 @@
+#!/bin/bash
+# Downgrades flatpak and bwrap to avoid problems for now and adds autocomplete
+RED=$'\033[31m'
+GREEN=$'\033[32m'
+YELLOW=$'\033[33m'
+BLUE=$'\033[34m'
+MAGENTA=$'\033[35m'
+CYAN=$'\033[36m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
 sudo pacman -Rdd --noconfirm bubblewrap 2>/dev/null
 sudo pacman -Rdd --noconfirm flatpak 2>/dev/null
 grep -q '^IgnorePkg.*bubblewrap' /etc/pacman.conf || sudo sed -i 's/^#IgnorePkg   =$/IgnorePkg   = bubblewrap flatpak/' /etc/pacman.conf
@@ -184,3 +194,88 @@ cd
 /usr/bin/flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 sudo chown -R 1000:1000 ~/.local/share/flatpak 2>/dev/null
 sudo chown -R 1000:1000 /usr/local/flatpak-1.16.3/var/lib/flatpak/exports/share 2>/dev/null
+
+####################################################################
+
+sudo mkdir -p /usr/share/bash-completion/completions
+
+cat > /tmp/chard_flatpak_completion <<'EOF'
+[ -z "${BASH_VERSION:-}" ] && return 0
+
+__chard_flatpak_bin() {
+    if [[ -n "${CHARD_FLATPAK_BIN:-}" && -x "${CHARD_FLATPAK_BIN}" ]]; then
+        return 0
+    fi
+    for _cand in /usr/local/flatpak-1.16.3/bin/flatpak /usr/local/flatpak/bin/flatpak /usr/local/bin/flatpak /usr/bin/flatpak; do
+        if [[ -x "$_cand" ]]; then
+            CHARD_FLATPAK_BIN="$_cand"
+            return 0
+        fi
+    done
+    return 1
+}
+
+__chard_flatpak() {
+    local IFS=$'\n'
+    local cur bin item opt res
+    COMPREPLY=()
+    __chard_flatpak_bin || return 0
+    bin="$CHARD_FLATPAK_BIN"
+    declare -F _init_completion >/dev/null 2>&1 && _init_completion -n ':' >/dev/null 2>&1
+    cur="${COMP_WORDS[COMP_CWORD]}"
+    res=($("$bin" complete "$COMP_LINE" "$COMP_POINT" "$cur" 2>/dev/null))
+    for item in "${res[@]}"; do
+        case "$item" in
+            __FLATPAK_FILE) opt=(-f) ;;
+            __FLATPAK_BUNDLE_FILE) opt=(-f -X '!*.flatpak') ;;
+            __FLATPAK_BUNDLE_OR_REF_FILE) opt=(-f -X '!*.flatpak@(|ref)') ;;
+            __FLATPAK_DIR) opt=(-d) ;;
+            *) opt=() ;;
+        esac
+        if ((${#opt[@]})); then
+            COMPREPLY+=($(compgen "${opt[@]}" -- "${cur}"))
+        else
+            COMPREPLY+=("$item")
+        fi
+    done
+}
+
+complete -o nospace -F __chard_flatpak flatpak
+complete -o nospace -F __chard_flatpak chard_flatpak
+complete -o nospace -F __chard_flatpak flatpak_ns
+complete -o nospace -F __chard_flatpak chard_flatpak_ns
+EOF
+
+sudo cp -a /tmp/chard_flatpak_completion /usr/share/bash-completion/completions/chard_flatpak
+sudo cp -a /tmp/chard_flatpak_completion /usr/share/bash-completion/completions/flatpak
+sudo chmod 644 /usr/share/bash-completion/completions/chard_flatpak /usr/share/bash-completion/completions/flatpak
+sudo rm -f /tmp/chard_flatpak_completion
+
+MARK="CHARD_FLATPAK_COMPLETION"
+RC="/home/chronos/.bashrc"
+HOOK='[ -r /usr/share/bash-completion/completions/chard_flatpak ] && source /usr/share/bash-completion/completions/chard_flatpak'
+
+grep -q "$MARK" "$RC" 2>/dev/null && sed -i "/# <<< $MARK >>>/,/# <<< END $MARK >>>/d" "$RC"
+
+if grep -q "^alias flatpak='/bin/chard_flatpak'$" "$RC" 2>/dev/null; then
+    awk -v mark="$MARK" -v hook="$HOOK" '
+        { print }
+        /^alias flatpak=\x27\/bin\/chard_flatpak\x27$/ {
+            print ""
+            print "# <<< " mark " >>>"
+            print hook
+            print "# <<< END " mark " >>>"
+        }' "$RC" > "$RC.tmp" && mv "$RC.tmp" "$RC"
+else
+    {
+        echo ""
+        echo "# <<< $MARK >>>"
+        echo "$HOOK"
+        echo "# <<< END $MARK >>>"
+    } >> "$RC"
+fi
+
+sudo sed -i 's|^xhost +SI:localuser:\$CHARD_USER.*$|xhost +SI:localuser:$CHARD_USER >/dev/null 2>\&1|' /bin/chard_flatpak 2>/dev/null
+grep -q '^  complete$' /bin/chard_flatpak || sudo sed -i 's|^NO_USER_CMDS=($|NO_USER_CMDS=(\n  complete|' /bin/chard_flatpak
+
+/usr/local/flatpak-1.16.3/bin/flatpak complete "flatpak list --app " 19 "" >/dev/null 2>&1
