@@ -46,6 +46,44 @@ EOF
 
 sudo chmod +x "/bin/chard_firefox"
 
+sudo tee "/usr/bin/firefox" >/dev/null <<'EOF'
+#!/bin/bash
+CHARD_HOME=$(cat /.chard_home)
+CHARD_USER=$(cat /.chard_user)
+XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
+HOME=/$CHARD_HOME
+USER=$CHARD_USER
+export HOME=/$CHARD_HOME
+export USER=$CHARD_USER
+export PATH=/usr/local/bubblepatch/bin:$PATH
+xhost +SI:localuser:root >/dev/null 2>&1
+exec sudo -u "$CHARD_USER" /bin/bash -c '
+  XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR}"
+  PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
+  export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
+  export MOZ_CUBEB_FORCE_PULSE=1
+  export MOZ_ENABLE_WAYLAND=1
+  export MOZ_GTK_TITLEBAR_DECORATION=client
+  ARCH="$(uname -m)"
+  if [ "$ARCH" = "aarch64" ]; then
+    unset MESA_LOADER_DRIVER_OVERRIDE
+    export LIBGL_ALWAYS_SOFTWARE=1
+    export GALLIUM_DRIVER=virpipe
+    export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
+    export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
+    export VK_ICD_FILENAMES=$VK_DRIVER_FILES
+    export VN_DEBUG=vtest
+    export DISPLAY="${DISPLAY:-:0}"
+    export MOZ_WEBRENDER=1
+    export MOZ_ACCELERATED=1
+  fi
+  exec /usr/lib/firefox/firefox "$@"
+' bash "$@"
+EOF
+
+sudo chmod +x "/usr/bin/firefox"
+
 sudo tee "/bin/chard_discord" >/dev/null <<'EOF'
 #!/bin/bash
 CHARD_HOME=$(cat /.chard_home)
