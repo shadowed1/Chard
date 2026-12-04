@@ -244,6 +244,19 @@ export LIBVA_DISPLAY="drm"
 export LIBGL_DRIVERS_PATH="$LIBGL_DRIVERS_PATH"
 export LIBEGL_DRIVERS_PATH="$LIBEGL_DRIVERS_PATH"
 
+if [ "$ARCH" = "x86_64" ]; then
+    GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
+    GPU_DEC=$((0x${GPU_ID#0x}))
+
+    if (( GPU_DEC >= 0x7d40 && GPU_DEC <= 0x7eff )); then
+        export MESA_VK_WSI_DEBUG=buffer
+    else
+        export MESA_VK_WSI_DEBUG=linear
+    fi
+else
+    export MESA_VK_WSI_DEBUG=linear
+fi
+
 if [ "$ARCH" = "aarch64" ]; then
     BASE_DIR="/usr/local/lib/mali-native"
     ICD_JSON="$BASE_DIR/mali_icd.json"
