@@ -600,6 +600,25 @@ for entry in "${FILES[@]}"; do
     sleep 0.2
 done
 
+if [ -f /home/chronos/user/.bashrc ]; then
+    MAX_FPS=$(sudo modetest -c | awk '
+    /connected/ { connected=($3=="connected") }
+    /^[[:space:]]*#/ && connected {
+        if ($3+0 > max) max=$3+0
+    }
+    END { printf "%d", max + 0.5 }
+    ')
+
+    echo "${BLUE}Detected maximum refresh rate: ${BOLD}${MAX_FPS}Hz${RESET}"
+
+    sudo tee "$CHARD_ROOT/bin/chard_Xwayland" >/dev/null <<EOF
+#!/bin/sh
+exec /usr/bin/Xwayland -fakescreenfps ${MAX_FPS} "\$@"
+EOF
+
+    sudo chmod +x "$CHARD_ROOT/bin/chard_Xwayland"
+fi
+
 for file in \
     "$CHARD_ROOT/.chardrc" \
     "$CHARD_ROOT/.chard.env" \
