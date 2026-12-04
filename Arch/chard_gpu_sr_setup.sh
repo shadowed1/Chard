@@ -1,6 +1,8 @@
 #!/bin/bash
-# chard_gpu_sr_setup.sh - Downgrade, patch, and install GPU Screen Recorder with X11 fallback
-# Designed for ChromeOS/Arch Linux systems with Wayland/Xwayland issues
+# chard_gpu_sr_setup.sh (v2) - Downgrade, patch and install GPU Screen Recorder with X11 fallback
+# Designed for ChromeOS/Arch (Chard) systems with Wayland/Xwayland issues.
+#
+# v2 fixes: remove nvidia stuff
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -11,9 +13,13 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-echo_in_color() {
-    echo -e "$1$2$RESET"
-}
+echo_in_color() { echo -e "$1$2$RESET"; }
+fail() { echo_in_color "$RED" "$1"; exit 1; }
+
+GSR_VERSION="5.13.3"
+UI_VERSION="1.13.9"
+SRC_DIR="/tmp/gpu-screen-recorder"
+UI_DIR="/tmp/gpu-screen-recorder-ui"
 
 ARCH=$(uname -m)
 if [[ "$ARCH" != "x86_64" ]]; then
@@ -22,49 +28,97 @@ if [[ "$ARCH" != "x86_64" ]]; then
     exit 0
 fi
 
+# sudo wrapper: nothing if we are already root
+if [ "$(id -u)" -eq 0 ]; then
+    SUDO=""
+elif command -v sudo >/dev/null 2>&1; then
+    SUDO="sudo"
+else
+    SUDO=""
+    echo_in_color "$YELLOW" "Warning: not running as root and sudo is unavailable; install steps may fail."
+fi
+
 echo_in_color "$CYAN" "Step 1: Removing existing GPU Screen Recorder packages..."
-sudo pacman -R --noconfirm gpu-screen-recorder-ui 2>/dev/null
-sudo pacman -R --noconfirm gpu-screen-recorder-notification 2>/dev/null
-sudo pacman -R --noconfirm gpu-screen-recorder 2>/dev/null
+for pkg in gpu-screen-recorder-ui gpu-screen-recorder-notification gpu-screen-recorder; do
+    $SUDO pacman -R --noconfirm "$pkg" 2>/dev/null
+done
+
 echo_in_color "$CYAN" "Step 2: Installing dependencies..."
-sudo pacman -S --needed --noconfirm vulkan-headers --overwrite '*'/vulkan/registry/* 2>&1 | tail -3
-sudo pacman -S --needed --noconfirm git gcc make meson ninja pkgconf python ffmpeg \
-    libva libva-utils libdrm mesa mesa-demos vulkan-icd-loader \
-    wayland wayland-protocols libx11 libxcomposite libxrandr libxfixes \
-    libxdamage libpulse pipewire dbus libcap 2>&1 | tail -3
+DEPS=(
+    git gcc make meson ninja pkgconf python ffmpeg
+    libva libva-utils libdrm mesa mesa-demos vulkan-icd-loader vulkan-headers
+    wayland wayland-protocols libx11 libxcomposite libxrandr libxfixes
+    libxdamage libpulse pipewire dbus libcap
+)
+$SUDO pacman -S --needed --noconfirm "${DEPS[@]}" 2>&1 | tail -3
 
-echo_in_color "$CYAN" "Step 3: Downloading gpu-screen-recorder 5.13.3 and applying patches..."
+echo_in_color "$CYAN" "Step 3: Downloading gpu-screen-recorder $GSR_VERSION and applying patches..."
 
-cd /tmp
-sudo rm -rf /tmp/gpu-screen-recorder* 2>/dev/null
-mkdir -p /tmp/gpu-screen-recorder
-wget -c -P /tmp/ https://dec05eba.com/snapshot/gpu-screen-recorder.git.5.13.3.tar.gz
-tar -xf /tmp/gpu-screen-recorder.git.5.13.3.tar.gz -C /tmp/gpu-screen-recorder
-cd /tmp/gpu-screen-recorder
+$SUDO rm -rf "$SRC_DIR" "$SRC_DIR".* 2>/dev/null
+mkdir -p "$SRC_DIR"
+if ! wget -c -O /tmp/gpu-screen-recorder.git.$GSR_VERSION.tar.gz "https://dec05eba.com/snapshot/gpu-screen-recorder.git.$GSR_VERSION.tar.gz"; then
+    fail "ERROR: could not download gpu-screen-recorder source"
+fi
+tar -xf /tmp/gpu-screen-recorder.git.$GSR_VERSION.tar.gz -C "$SRC_DIR"
+cd "$SRC_DIR"
 
 if [ ! -f "src/main.cpp" ] || [ ! -f "meson.build" ]; then
-    echo_in_color "$YELLOW" "ERROR: Source files not found in /tmp/gpu-screen-recorder"
+    echo_in_color "$YELLOW" "ERROR: Source files not found in $SRC_DIR"
     ls -la src/ 2>&1 | head -10
     exit 1
 fi
 
 cp -n src/window/wayland.c src/window/wayland.c.orig
 cp -n src/main.cpp src/main.cpp.orig
+cp -n include/cuda.h include/cuda.h.orig
 
 echo_in_color "$CYAN" "Applying patches to source code..."
 
-python3 <<'PY_PATCH'
+python3 <<'PY_PATCH' || fail "ERROR: patching failed (see message above)"
 from pathlib import Path
 import re
 
 # -----------------------------
+# FIX: src/../include/cuda.h - CUDA_ARRAY3D_DESCRIPTOR shim
+# FFmpeg >= 7.0 hwcontext_cuda.h declares CUDA_ARRAY3D_DESCRIPTOR in
+# AVCUDAFramesContext. GSR defines CUDA_VERSION itself so <cuda.h> is never
+# included, and its own shim stops at CUDA_MEMCPY2D. Add the missing types.
+# -----------------------------
+p = Path("include/cuda.h")
+s = p.read_text()
+if "CUDA_ARRAY3D_DESCRIPTOR" not in s:
+    anchor = "typedef struct CUgraphicsResource_st *CUgraphicsResource;"
+    shim = '''typedef enum CUarrayFormat_enum {
+    CU_ARRAY_FORMAT_SCALAR  = 0,
+    CU_ARRAY_FORMAT_VECTOR  = 1,
+    CU_ARRAY_FORMAT_SURFACE = 2
+} CUarrayFormat;
+
+typedef struct CUDA_ARRAY3D_DESCRIPTOR_st {
+    size_t Width;
+    size_t Height;
+    size_t Depth;
+    CUarrayFormat Format;
+    unsigned int NumDimensions;
+    unsigned int Flags;
+} CUDA_ARRAY3D_DESCRIPTOR;
+
+'''
+    if anchor in s:
+        s = s.replace(anchor, shim + anchor, 1)
+    else:
+        s = s.replace("typedef struct gsr_cuda gsr_cuda;", shim + "typedef struct gsr_cuda gsr_cuda;", 1)
+    p.write_text(s)
+    print("patched include/cuda.h (CUDA_ARRAY3D_DESCRIPTOR shim)")
+else:
+    print("include/cuda.h already has CUDA_ARRAY3D_DESCRIPTOR")
+
+# -----------------------------
 # Patch src/window/wayland.c
 # -----------------------------
-
 p = Path("src/window/wayland.c")
 s = p.read_text()
 
-# Patch wl_output version handling
 old = '''    } else if(strcmp(interface, wl_output_interface.name) == 0) {
         if(version < 4) {
             fprintf(stderr, "gsr warning: wl output interface version is < 4, expected >= 4 to capture a monitor\\n");
@@ -151,13 +205,11 @@ s = s.replace(
 )
 
 s = re.sub(r'^\s*fprintf\(stderr, "GSRDBG[^;]+;\n', '', s, flags=re.M)
-
 p.write_text(s)
 
 # -----------------------------
 # Patch src/main.cpp
 # -----------------------------
-
 p = Path("src/main.cpp")
 s = p.read_text()
 
@@ -242,6 +294,7 @@ PY_PATCH
 
 echo_in_color "$CYAN" "Step 4: Building and installing gpu-screen-recorder..."
 
+$SUDO rm -rf "$SRC_DIR/build" 2>/dev/null
 meson setup build \
   --prefix=/usr \
   --libdir=/usr/lib \
@@ -251,49 +304,58 @@ meson setup build \
 
 if [ ! -f "build/meson-info/meson-info.json" ]; then
     echo_in_color "$RED" "ERROR: Meson configuration failed. See /tmp/gsr_meson_log.txt"
+    tail -20 /tmp/gsr_meson_log.txt
     exit 1
 fi
 
 echo_in_color "$CYAN" "Compiling gpu-screen-recorder..."
 meson compile -C build 2>&1 | tee /tmp/gsr_compile_log.txt
 
-if [ ! -f "build/gpu-screen-recorder" ]; then
-    echo_in_color "$RED" "ERROR: Core gpu-screen-recorder binary was not built"
-    echo_in_color "$YELLOW" "Checking build log for errors..."
-    echo_in_color "$YELLOW" "Last 30 lines of compile log:"
-    tail -30 /tmp/gsr_compile_log.txt
+if [ ! -f "build/gpu-screen-recorder" ] || [ ! -f "build/gsr-kms-server" ]; then
+    echo_in_color "$RED" "ERROR: gpu-screen-recorder binaries were not built"
+    echo_in_color "$YELLOW" "Compiler errors found in the build log:"
+    grep -E 'error:|FAILED:' /tmp/gsr_compile_log.txt | head -20
+    if [ -z "$(grep -E 'error:|FAILED:' /tmp/gsr_compile_log.txt)" ]; then
+        echo_in_color "$YELLOW" "Last 30 lines of compile log:"
+        tail -30 /tmp/gsr_compile_log.txt
+    fi
     exit 1
 fi
 
-sudo meson install -C build
+$SUDO meson install -C build
 hash -r
 
-if [ ! -x "/usr/bin/gpu-screen-recorder" ]; then
-    echo_in_color "$RED" "ERROR: gpu-screen-recorder binary not found at /usr/bin/gpu-screen-recorder"
-    exit 1
+if [ ! -x "/usr/bin/gpu-screen-recorder" ] || [ ! -x "/usr/bin/gsr-kms-server" ]; then
+    fail "ERROR: gpu-screen-recorder / gsr-kms-server binaries not found in /usr/bin"
 fi
 
-echo_in_color "$CYAN" "Step 5: Downloading and installing GPU Screen Recorder UI 1.13.9..."
+echo_in_color "$CYAN" "Step 5: Downloading and installing GPU Screen Recorder UI $UI_VERSION..."
 
 cd /tmp
-sudo rm -rf /tmp/gpu-screen-recorder-ui* 2>/dev/null
-mkdir -p /tmp/gpu-screen-recorder-ui
-wget -c -P /tmp/ https://dec05eba.com/snapshot/gpu-screen-recorder-ui.git.1.13.9.tar.gz
-tar -xf /tmp/gpu-screen-recorder-ui.git.1.13.9.tar.gz -C /tmp/gpu-screen-recorder-ui
-cd /tmp/gpu-screen-recorder-ui
+$SUDO rm -rf "$UI_DIR" "$UI_DIR".* 2>/dev/null
+mkdir -p "$UI_DIR"
+if ! wget -c -O /tmp/gpu-screen-recorder-ui.git.$UI_VERSION.tar.gz "https://dec05eba.com/snapshot/gpu-screen-recorder-ui.git.$UI_VERSION.tar.gz"; then
+    echo_in_color "$YELLOW" "Warning: could not download the UI - the CLI recorder is still usable."
+else
+    tar -xf /tmp/gpu-screen-recorder-ui.git.$UI_VERSION.tar.gz -C "$UI_DIR"
+    cd "$UI_DIR"
 
-meson setup build \
-  --prefix=/usr \
-  --libdir=/usr/lib \
-  --buildtype=release
+    meson setup build --prefix=/usr --libdir=/usr/lib --buildtype=release 2>&1 | tee /tmp/gsr_ui_meson_log.txt
+    meson compile -C build 2>&1 | tee /tmp/gsr_ui_compile_log.txt
 
-meson compile -C build
-sudo meson install -C build
-hash -r
+    if [ -f "build/gsr-ui" ]; then
+        $SUDO meson install -C build
+        hash -r
+    else
+        echo_in_color "$YELLOW" "Warning: gsr-ui was not built - CLI only install."
+        grep -E 'error:|FAILED:' /tmp/gsr_ui_compile_log.txt | head -20
+    fi
+fi
+cd "$HOME"
 
 echo_in_color "$CYAN" "Step 6: Creating CLI wrapper scripts..."
 
-sudo tee /bin/chard_gpusrc >/dev/null <<'GPUSR_CLI_EOF'
+$SUDO tee /bin/chard_gpusrc >/dev/null <<'GPUSR_CLI_EOF'
 #!/bin/bash
 exec env \
   GSR_FORCE_X11=1 \
@@ -306,9 +368,9 @@ exec env \
   LIBEGL_DRIVERS_PATH=/usr/lib64/dri \
   /usr/bin/gpu-screen-recorder "$@"
 GPUSR_CLI_EOF
-sudo chmod +x /bin/chard_gpusrc
+$SUDO chmod +x /bin/chard_gpusrc
 
-sudo tee /bin/chard_gpusr >/dev/null <<'GPUSR_UI_EOF'
+$SUDO tee /bin/chard_gpusr >/dev/null <<'GPUSR_UI_EOF'
 #!/bin/bash
 CHARD_HOME=$(cat /.chard_home)
 CHARD_USER=$(cat /.chard_user)
@@ -334,32 +396,32 @@ exec env \
   LIBEGL_DRIVERS_PATH=/usr/lib64/dri \
   /usr/bin/gsr-ui launch-show
 GPUSR_UI_EOF
-sudo chmod +x /bin/chard_gpusr
+$SUDO chmod +x /bin/chard_gpusr
 
 echo_in_color "$CYAN" "Step 7: Creating desktop entry..."
 
-sudo tee /usr/share/applications/gpu-screen-recorder.desktop >/dev/null <<'DESKTOP_EOF'
+$SUDO tee /usr/share/applications/gpu-screen-recorder.desktop >/dev/null <<'DESKTOP_EOF'
 [Desktop Entry]
 Version=1.0
 Type=Application
 Name=GPU Screen Recorder
-Exec=chard_gpusr
+Exec=/bin/chard_gpusr
 Icon=gpu-screen-recorder
 Terminal=false
 StartupNotify=true
 Categories=AudioVideo;Recorder;
 DESKTOP_EOF
+$SUDO update-desktop-database /usr/share/applications 2>/dev/null || true
 
 echo_in_color "$CYAN" "Step 8: Ensuring proper video group permissions..."
 
 CURRENT_GID=$(getent group video | cut -d: -f3)
-if [ "$CURRENT_GID" != "27" ]; then
+if [ -n "$CURRENT_GID" ] && [ "$CURRENT_GID" != "27" ]; then
     echo "Current video GID: $CURRENT_GID (will attempt to set to 27)"
-    sudo groupmod -g 27 video 2>/dev/null || echo "Could not change GID (may conflict with other groups)"
+    $SUDO groupmod -g 27 video 2>/dev/null || echo "Could not change GID (may conflict with other groups)"
 fi
 
-cd "$HOME"
-sudo rm -rf /tmp/gpu-screen-recorder* 2>/dev/null
+$SUDO rm -rf /tmp/gpu-screen-recorder* 2>/dev/null
 
 echo
 echo_in_color "$CYAN" "=== Installation Complete ==="
@@ -370,8 +432,8 @@ echo_in_color "$CYAN" "  CLI (capture screen):  /bin/chard_gpusrc -w XWAYLAND0 -
 echo_in_color "$CYAN" "  GUI (launch app):      /bin/chard_gpusr"
 echo
 echo_in_color "$YELLOW" "Verification commands:"
-echo_in_color "$CYAN" "  Check binaries:  ls -l /usr/bin/gpu-screen-recorder /usr/bin/gsr-ui"
+echo_in_color "$CYAN" "  Check binaries:  ls -l /usr/bin/gpu-screen-recorder /usr/bin/gsr-kms-server /usr/bin/gsr-ui"
 echo_in_color "$CYAN" "  Verify patches:  strings /usr/bin/gpu-screen-recorder | grep -F 'GSR_FORCE_X11'"
 echo_in_color "$CYAN" "  Test CLI:        /bin/chard_gpusrc --help"
-echo_in_color "$CYAN" "  Test UI:         /bin/chard_gpusr"
+echo_in_color "$CYAN" "  Test GUI:        /bin/chard_gpusr"
 echo
