@@ -339,7 +339,7 @@ patch(transform_cc, OLD_VIEWPORT, NEW_VIEWPORT, "viewport aspect guard")
 patch(main_cc, OLD_SPAWN, NEW_SPAWN, "Xwayland -shm switch")
 XEEOF
 
-    python3 << 'LAUENCHEOF'
+    python3 << 'LAUNCH'
 from pathlib import Path
 import re
 
@@ -387,7 +387,7 @@ if "SOMMELIER_CMD+=(--enable-linux-dmabuf)" not in text:
 
 OUT.write_text(text)
 print("  staged new /bin/chard_sommelier")
-LAUENCHEOF
+LAUNCH
 
     sudo -n cp /tmp/chard_sommelier.patched /bin/chard_sommelier
     sudo -n chmod 755 /bin/chard_sommelier
