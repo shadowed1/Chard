@@ -28,7 +28,6 @@ if [[ "$ARCH" != "x86_64" ]]; then
     exit 0
 fi
 
-# sudo wrapper: nothing if we are already root
 if [ "$(id -u)" -eq 0 ]; then
     SUDO=""
 elif command -v sudo >/dev/null 2>&1; then
@@ -411,6 +410,7 @@ Terminal=false
 StartupNotify=true
 Categories=AudioVideo;Recorder;
 DESKTOP_EOF
+
 $SUDO update-desktop-database /usr/share/applications 2>/dev/null || true
 
 echo_in_color "$CYAN" "Step 8: Ensuring proper video group permissions..."
