@@ -1,6 +1,6 @@
 #!/bin/bash
 # Thanks to Days for enabling native mouse capture with --application-id=org.chromium.arc.session.1
-#export WAYLAND_DEBUG=1
+export WAYLAND_DEBUG=1
 shopt -s nullglob
 wayland_sockets=("$XDG_RUNTIME_DIR"/wayland-*)
 shopt -u nullglob
@@ -21,9 +21,24 @@ if [ "$ARCH" = "aarch64" ]; then
     export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
 fi
 
-
 SOMMELIER_DISPLAY="${wayland_sockets[0]}"
 SOMMELIER_DRM_DEVICE="/dev/dri/renderD128"
+# <<< CHARD_GPU_DMABUF_DETECT >>>
+GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
+case "$GPU_ID" in
+    0x7d40|0x7d45|0x7d55|0x7d60|0x7dd5|0x7dc0|0x7dc5) CHARD_NO_DMABUF=1 ;;
+    *)
+        GPU_DEC=$((0x${GPU_ID#0x}))
+        if (( GPU_DEC >= 0x7d40 && GPU_DEC <= 0x7dff )) || (( GPU_DEC >= 0x7e00 && GPU_DEC <= 0x7eff )); then
+            CHARD_NO_DMABUF=1
+        else
+            CHARD_NO_DMABUF=0
+        fi
+        ;;
+esac
+export CHARD_NO_DMABUF
+# <<< END CHARD_GPU_DMABUF_DETECT >>>
+
 SOMMELIER_CMD=(
     sommelier
     -X
@@ -43,11 +58,14 @@ SOMMELIER_CMD=(
     --accelerators="<Shift><Control>w,<Alt>tab,<Shift><Alt>tab,<Alt>minus," 
     --windowed-accelerators="Super_L,<Shift><Control>q,<Alt><Control>slash,<Control>n,<Shift><Control>n,<Control>t,<Shift><Control>t,<Shift><Alt>l,<Alt>bracketleft,<Alt>bracketright,<Alt>equal,<Shift><Alt>m,<Shift><Alt>s,<Alt>1,<Alt>2,<Alt>3,<Alt>4,<Alt>5,<Alt>6,<Alt>7,<Alt>8,<Alt>9,<Shift><Alt>n,<Shift><Control>plus,<Shift><Control>minus,<Shift><Control>0,<Alt><Control>period,<Alt><Control>comma,<Shift><Control>XF86Reload,<Control>XF86Forward,<Control>XF86Back,"
     --frame-color="#202020"
-    --enable-linux-dmabuf
     --xwayland-path=/usr/bin/Xwayland
     --vm-identifier=termina
     --only-client-can-exit-fullscreen
 )
+
+if [[ "${CHARD_NO_DMABUF:-0}" != "1" ]]; then
+    SOMMELIER_CMD+=(--enable-linux-dmabuf)
+fi
 
    "${SOMMELIER_CMD[@]}" -- bash -c '
     sleep 0.1
