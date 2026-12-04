@@ -1390,22 +1390,16 @@ checkpoint_138() {
     case "$GPU_TYPE" in
         intel)
             echo "[+] Installing Intel Vulkan drivers..."
-            retry_pacman "sudo -E pacman -S --noconfirm mesa lib32-mesa vulkan-intel lib32-vulkan-intel mesa-utils 2>/dev/null"
-            sudo -E pacman -R --noconfirm lib32-vulkan-mesa-implicit-layers 2>/dev/null
-            sudo -E pacman -R --noconfirm vulkan-mesa-implicit-layers 2>/dev/null
-            sudo -E pacman -R --noconfirm vulkan-mesa-layers 2>/dev/null
-            sudo -E pacman -R --noconfirm lib32-vulkan-intel 2>/dev/null
-            sudo -E pacman -R --noconfirm vulkan-intel 2>/dev/null
-            sudo -E pacman -S --noconfirm vulkan-mesa-device-select 2>/dev/null
-            sudo -E pacman -S --noconfirm vlc-plugin-quicksync 2>/dev/null
-            rm -rf ~/intel_vulkan 2>/dev/null
-            rm -rf ~/intel_vulkan_271.zip 2>/dev/null
-            curl -L -o ~/intel_vulkan_271.zip https://raw.githubusercontent.com/shadowed1/Chard/main/Arch/intel_vulkan_271.zip
-            mkdir -p ~/intel_vulkan 2>/dev/null
-            unzip ~/intel_vulkan_271.zip -d ~/intel_vulkan
-            sudo cp -r ~/intel_vulkan/vulkantest/vulkan /usr/share/ 
-            sudo cp ~/intel_vulkan/vulkantest/libvulkan_intel.so /usr/lib/
+            retry_pacman "sudo pacman -S --needed --noconfirm mesa"
+            retry_pacman "sudo pacman -S --needed --noconfirm lib32-mesa"
+            retry_pacman "sudo pacman -S --needed --noconfirm vulkan-intel"
+            retry_pacman "sudo pacman -S --needed --noconfirm lib32-vulkan-intel"
+            retry_pacman "sudo pacman -S --needed --noconfirm mesa-utils"
+            retry_pacman "sudo pacman -S --needed --noconfirm vulkan-mesa-implicit-layers"
+            retry_pacman "sudo pacman -S --needed --noconfirm vulkan-mesa-layers"
+            retry_pacman "sudo pacman -S --needed --noconfirm vulkan-tools"
             rm -rf ~/intel_vulkan ~/intel_vulkan_271.zip 2>/dev/null
+            sudo rm -rf /usr/share/vulkan/icd.d/nvidia_icd.json 2>/dev/null
             ;;
         amd)
             echo "[+] Installing AMD Vulkan drivers..."
