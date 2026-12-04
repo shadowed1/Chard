@@ -1135,6 +1135,7 @@ EOF
 								/bin/vulkan_for_mali 2>/dev/null
 								sudo groupmod -g 27 video
 								sudo groupmod -g 403 hidraw
+								sudo groupmod -g 222 input
 								#/bin/chard_svg 2>/dev/null
 				                "
 				            /bin/error_color
