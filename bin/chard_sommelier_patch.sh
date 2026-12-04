@@ -117,7 +117,7 @@ from pathlib import Path
 SOMMELIER_ROOT = Path("/usr/local/chardonnay/platform2/vm_tools/sommelier")
 
 HELPER = r"""
-// CHARD Meteor Lake / Intel Xe quirk helpers.
+// Meteor Lake / Intel Xe quirk helpers.
 static bool sl_chard_drm_pci_ids(const char* drm_device,
                                  unsigned long* out_vendor,
                                  unsigned long* out_id) {
@@ -184,7 +184,7 @@ static bool sl_chard_gpu_is_xe(const char* drm_device) {
   }
 
   // Meteor Lake (0x7d40/0x7d45/0x7d55/0x7d60/0x7dd5), Lunar Lake, Arrow Lake,
-  // Battlemage and later Xe families.
+  // Battlemage and later Xe families (hopefully)
   return (id >= 0x7d40 && id <= 0x7dff) ||
          (id >= 0x7e00 && id <= 0x7eff);
 }
@@ -214,10 +214,9 @@ OLD_SYNC_FALLBACK = """  } else if (create_info->dmabuf_fd >= 0) {
   }"""
 
 NEW_SYNC_FALLBACK = """  } else if (create_info->dmabuf_fd >= 0) {
-    // CHARD: native Prime buffers need an explicit sync point, otherwise
-    // ChromeOS composites a buffer the GPU is still writing into.  The sync
-    // point owns the fd (sl_sync_point_destroy closes it), so do not close it
-    // here.
+    // Native Prime buffers need an explicit sync point.
+    // ChromeOS composites a buffer the GPU is still writing into.
+    // The sync point owns the fd and the sl_sync_point_destroy closes it.
     host_buffer->sync_point = sl_sync_point_create(create_info->dmabuf_fd);
     host_buffer->sync_point->sync = sl_dmabuf_sync;
   }"""
@@ -227,8 +226,8 @@ OLD_PARAMS = """    host_params->plane0.stride = stride;
     host_params->is_virtgpu_buffer = is_virtgpu_buffer;
   }"""
 
-NEW_PARAMS = """    // CHARD: Xe buffers are linear.  Leaving the modifier INVALID makes
-    // ChromeOS' minigbm assume an Intel tile layout and shear the image.
+NEW_PARAMS = """    // Intel Xe buffers are linear. Leaving the modifier INVALID makes
+    // ChromeOS' minigbm assume an Intel tile layout!
     if (ctx->drm_is_xe && !is_virtgpu_buffer) {
       modifier_hi = DRM_FORMAT_MOD_LINEAR >> 32;
       modifier_lo = DRM_FORMAT_MOD_LINEAR & 0xFFFFFFFF;
@@ -247,7 +246,7 @@ OLD_PRIME = """  if (ctx->gbm) {
 NEW_PRIME = """  if (ctx->gbm) {
     is_virtgpu_buffer = sl_linux_dmabuf_fixup_plane0_params(
         ctx, name, &host_stride0, &host_modifier_hi, &host_modifier_lo);
-    // CHARD: state native Prime buffers as linear for ChromeOS minigbm.
+     CHARD: state native Prime buffers as linear for ChromeOS minigbm.
     if (ctx->drm_is_xe && !is_virtgpu_buffer) {
       host_modifier_hi = DRM_FORMAT_MOD_LINEAR >> 32;
       host_modifier_lo = DRM_FORMAT_MOD_LINEAR & 0xFFFFFFFF;
@@ -265,8 +264,8 @@ NEW_VIEWPORT = """  if (surface && surface->window && surface->window->viewport_
     uint32_t bw = surface->contents_width;
     uint32_t bh = surface->contents_height;
 
-    // CHARD: clamp the destination viewport to the aspect of the attached
-    // buffer so Ash cannot scale the window anisotropically.
+    // Clamp destination viewports
+    // Ash should not scale the window anisotropically.
     if (ctx->drm_is_xe && vw > 0 && vh > 0 && bw > 0 && bh > 0) {
       double src_aspect = (double)bw / (double)bh;
       double dst_aspect = (double)vw / (double)vh;
@@ -289,7 +288,7 @@ OLD_SPAWN = """    if (!ctx->drm_device || !glamor || !strcmp(glamor, "0")) {
       args[i++] = "-shm";
     }"""
 
-NEW_SPAWN = """    // CHARD: CHARD_XE_XWAYLAND_SHM=1 forces Xwayland back to wl_shm, which
+NEW_SPAWN = """    // CHARD_XE_XWAYLAND_SHM=1 forces Xwayland back to wl_shm, which
     // removes every GPU buffer from the compositor path.  Diagnostic only;
     // X11 apps then render in software.
     const char* force_shm = getenv("CHARD_XE_XWAYLAND_SHM");
