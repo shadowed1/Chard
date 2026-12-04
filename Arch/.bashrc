@@ -323,11 +323,6 @@ alias blender='/bin/chard_blender'
 alias sober='/bin/chard_flatpak run org.vinegarhq.Sober'
 # Flatpak_ns
 alias flatpak_ns='/bin/chard_flatpak_ns'
-
-# <<< CHARD_FLATPAK_COMPLETION >>>
-[ -r /usr/share/bash-completion/completions/chard_flatpak ] && source /usr/share/bash-completion/completions/chard_flatpak
-# <<< END CHARD_FLATPAK_COMPLETION >>>
-
 # xcb
 alias pcsx2-qt='QT_QPA_PLATFORM=xcb pcsx2-qt'
 alias kiwix-desktop='QT_QPA_PLATFORM=xcb kiwix-desktop'
