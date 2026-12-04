@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Author: Days (iamda-y)
 # Version: 5
-
+# only used for reference, not actually used for anything right now and is not downloaded. 
 set -euo pipefail
 
 CHARD_ROOT="${CHARD_ROOT:-/usr/local/chard}"
