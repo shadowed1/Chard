@@ -2,6 +2,7 @@
 # Author: Days (iamda-y)
 # Version: 5
 # only used for reference, not actually used for anything right now and is not downloaded. 
+# this script is incomplete. Do not attempt to run. 
 set -euo pipefail
 
 CHARD_ROOT="${CHARD_ROOT:-/usr/local/chard}"
