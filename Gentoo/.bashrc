@@ -214,6 +214,19 @@ export RANLIB="$ROOT/usr/bin/gcc-ranlib"
 export STRIP="$ROOT/usr/bin/strip"
 export LD="$ROOT/usr/bin/ld"
 
+if [ "$ARCH" = "x86_64" ]; then
+    GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
+    GPU_DEC=$((0x${GPU_ID#0x}))
+
+    if (( GPU_DEC >= 0x7d40 && GPU_DEC <= 0x7eff )); then
+        export MESA_VK_WSI_DEBUG=buffer
+    else
+        export MESA_VK_WSI_DEBUG=linear
+    fi
+else
+    export MESA_VK_WSI_DEBUG=linear
+fi
+
 # <<< CHARD_MARCH_NATIVE >>>
 CFLAGS="-march=tigerlake -mabm -mno-kl -mno-sgx -mno-widekl -mshstk --param=l1-cache-line-size=64 --param=l1-cache-size=48 --param=l2-cache-size=6144 -O2 -pipe"
 COMMON_FLAGS="-march=tigerlake -mabm -mno-kl -mno-sgx -mno-widekl -mshstk --param=l1-cache-line-size=64 --param=l1-cache-size=48 --param=l2-cache-size=6144 -O2 -pipe"
