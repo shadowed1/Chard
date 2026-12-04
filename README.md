@@ -444,6 +444,6 @@ Improved wrappers and added VA-API support. Added Flatpak app icon and launch su
 - *nightshaded* - Testing on AMD Ryzen 7000 and Intel Meteor Lake, reporting numerous bugs.
 - *yesidodo73* - Multiple Gentoo fixes.
 - *NotRx* - Bug reports for Arch.
-- *LolWRLD* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug.
+- *LolWRLD* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
 - *envelopMK* - Finding how to enable PS5 controllers in Chard.
 - *krousseau19* - Setting up Vulkan support for Mali GPU's and testing a ton of software for ARM64.
