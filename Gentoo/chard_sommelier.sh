@@ -293,6 +293,22 @@ ACCELERATORS="${ACCELERATORS}<Alt><Shift>l,"                                    
 WINDOWED_ACCELERATORS="${WINDOWED_ACCELERATORS}<Alt><Shift>l,"                              # Highlight Launcher button on shelf                                          #
 ###########################################################################################################################################################################
 
+# <<< CHARD_GPU_DMABUF_DETECT >>>
+GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
+case "$GPU_ID" in
+    0x7d40|0x7d45|0x7d55|0x7d60|0x7dd5|0x7dc0|0x7dc5) CHARD_NO_DMABUF=1 ;;
+    *)
+        GPU_DEC=$((0x${GPU_ID#0x}))
+        if (( GPU_DEC >= 0x7d40 && GPU_DEC <= 0x7dff )) || (( GPU_DEC >= 0x7e00 && GPU_DEC <= 0x7eff )); then
+            CHARD_NO_DMABUF=1
+        else
+            CHARD_NO_DMABUF=0
+        fi
+        ;;
+esac
+export CHARD_NO_DMABUF
+# <<< END CHARD_GPU_DMABUF_DETECT >>>
+
 SOMMELIER=(
     sommelier
     -X
@@ -312,10 +328,13 @@ SOMMELIER=(
     --accelerators="$ACCELERATORS"
     --windowed-accelerators="$WINDOWED_ACCELERATORS"
     --frame-color="#202020"
-    --enable-linux-dmabuf
     --xwayland-path=$XWAYLAND_PATH
     --vm-identifier=termina
 )
+
+if [[ "${CHARD_NO_DMABUF:-0}" != "1" ]]; then
+    SOMMELIER_CMD+=(--enable-linux-dmabuf)
+fi
 
    # TODO: This could benefit from some reconsideration/more work
    "${SOMMELIER[@]}" -- bash -c '
