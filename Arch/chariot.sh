@@ -1737,22 +1737,7 @@ checkpoint_160() {
      sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_sommelier_patch.sh" -o "/bin/chard_sommelier_patch" 2>/dev/null
      sudo chmod +x /bin/chard_sommelier_patch 2>/dev/null
      /bin/chard_sommelier_patch
-     MAX_FPS=$(sudo modetest -c | awk '
-    /connected/ { connected=($3=="connected") }
-    /^[[:space:]]*#/ && connected {
-        if ($3+0 > max) max=$3+0
-    }
-    END { printf "%d", max + 0.5 }
-    ')
-
-    echo "${BLUE}Detected maximum refresh rate: ${BOLD}${MAX_FPS}Hz${RESET}"
-
-    sudo tee "/bin/chard_Xwayland" >/dev/null <<EOF
-#!/bin/sh
-exec /usr/bin/Xwayland -fakescreenfps ${MAX_FPS} "\$@"
-EOF
-
-    sudo chmod +x "/bin/chard_Xwayland"
+     /bin/chard_modetest
 }
 run_checkpoint 160 "Patch Sommelier" checkpoint_160
 
