@@ -14,11 +14,148 @@ MAGENTA=$'\033[35m'
 CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
+
+if [[ "${CHARD_TRACE:-1}" == 1 ]]; then
+    printf '%s argv=[%s] ppid=%s parent=[%s]\n' \
+        "$(date -Is)" "$*" "$PPID" \
+        "$(tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null | tr -d '\n' | cut -c1-140)" \
+        >> /tmp/chard_calls.log 2>/dev/null
+fi
+
 CLEANUP_ENABLED=0
+CHARD_KILLED=0
+CHARD_PROTECTED=" "
+CHARD_APPS=""
+CHARD_DISPLAY=""
+CHARD_XWAYLAND=""
+CHARD_SESSION_LIST=""
+CHARD_VERBOSE="${CHARD_VERBOSE:-0}"
+CHARD_SESSION=0
+CHARD_DRY_RUN="${CHARD_DRY_RUN:-0}"
+CHARDQUIET="${CHARDQUIET:-0}"
+CHARD_KEEP=()
+
+chard_is_chain() {
+    local cmd="$1"
+    [[ "$cmd" == *chroot* ]] && return 0
+    [[ "$cmd" == *mountpoint* ]] && return 0
+    [[ "$cmd" == *killall* || "$cmd" == *pkill* ]] && return 0
+    [[ "$cmd" == *"sudo -u"* ]] && return 0
+    [[ "$cmd" == *chard_unmount* || "$cmd" == *cleanup_chroot* ]] && return 0
+    return 1
+}
+
+chard_protect_ancestors() {
+    local pid="$$" parent
+    CHARD_PROTECTED+=" $pid "
+    while parent=$(grep -m1 '^PPid' "/proc/$pid/status" 2>/dev/null | tr -dc '0-9'); do
+        [[ -z "$parent" || "$parent" -le 1 ]] && break
+        CHARD_PROTECTED+=" $parent "
+        pid="$parent"
+    done
+}
+
+chard_scan_pids() {
+    local -A cand
+    local line pid
+
+    while IFS= read -r line; do
+        [[ "$line" == *" -> $CHARD_ROOT"* ]] || continue
+        pid=${line##*/proc/}; pid=${pid%%/*}
+        cand[$pid]=1
+    done < <(ls -l /proc/[0-9]*/exe 2>/dev/null)
+
+    while IFS= read -r line; do
+        pid=${line#/proc/}; pid=${pid%%/cmdline}
+        cand[$pid]=1
+    done < <(grep -al "$CHARD_ROOT" /proc/[0-9]*/cmdline 2>/dev/null)
+
+    for pid in "${!cand[@]}"; do
+        [[ "$pid" == "$$" ]] && continue
+        [[ "$CHARD_PROTECTED" == *" $pid "* ]] && continue
+        [[ -e "/proc/$pid/cmdline" ]] || continue
+        if [[ "$CHARD_KEEP" ]]; then
+            local cmd
+            cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
+            for name in "${CHARD_KEEP[@]}"; do
+                [[ "$cmd" == *"$name"* ]] && continue 2
+            done
+        fi
+        echo "$pid"
+    done
+}
+
+chard_split_pids() {
+    CHARD_APPS=""
+    CHARD_DISPLAY=""
+    CHARD_XWAYLAND=""
+    local pid comm parent pcomm
+    for pid in $(chard_scan_pids); do
+        comm=$(cat "/proc/$pid/comm" 2>/dev/null)
+        [[ -z "$comm" ]] && continue
+        if [[ "$comm" == "sommelier" || "$comm" == "chard_sommelier" ]]; then
+            CHARD_DISPLAY+=" $pid"
+        elif [[ "$comm" == Xwayland* || "$comm" == "chard_Xwayland" ]]; then
+            CHARD_XWAYLAND+=" $pid"
+        else
+            CHARD_APPS+=" $pid"
+        fi
+    done
+
+    for pid in $CHARD_XWAYLAND; do
+        parent=$(grep -m1 '^PPid' "/proc/$pid/status" 2>/dev/null | tr -dc '0-9')
+        [[ -z "$parent" ]] && continue
+        pcomm=$(cat "/proc/$parent/comm" 2>/dev/null)
+        [[ "$pcomm" == sommelier || "$pcomm" == chard_sommelier ]] || continue
+        [[ " $CHARD_DISPLAY $CHARD_PROTECTED " == *" $parent "* ]] && continue
+        CHARD_DISPLAY+=" $parent"
+    done
+}
+
+chard_kill_session() {
+    if [[ "$CHARD_DRY_RUN" -ne 1 ]]; then
+        [[ "$CLEANUP_ENABLED" -eq 1 ]] || return 0
+    fi
+    [[ "$CHARD_KILLED" -eq 1 ]] && return 0
+    CHARD_KILLED=1
+    chard_protect_ancestors
+    for j in $(jobs -p 2>/dev/null); do disown "$j" 2>/dev/null; done
+    chard_split_pids
+    local survivors pid
+    CHARD_SESSION_LIST="${CHARD_APPS} ${CHARD_DISPLAY} ${CHARD_XWAYLAND}"
+    [[ -z "${CHARD_APPS}${CHARD_DISPLAY}${CHARD_XWAYLAND}" ]] && return 0
+
+    if [[ "$CHARD_DRY_RUN" -eq 1 ]]; then
+        echo "${YELLOW}Chard processes that will be closed:${RESET}"
+        for pid in ${CHARD_APPS}; do
+            [[ -e "/proc/$pid/cmdline" ]] && echo "  ${CYAN}PID $pid: $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | tr -d '\n' | cut -c1-70)${RESET}"
+        done
+        for pid in ${CHARD_DISPLAY}; do
+            [[ -e "/proc/$pid/cmdline" ]] && echo "  ${MAGENTA}PID $pid (sommelier, closes Xwayland itself): $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | tr -d '\n' | cut -c1-70)${RESET}"
+        done
+        for pid in ${CHARD_XWAYLAND}; do
+            [[ -e "/proc/$pid/cmdline" ]] && echo "  ${BLUE}PID $pid (Xwayland, last): $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | tr -d '\n' | cut -c1-70)${RESET}"
+        done
+        return 0
+    fi
+
+    [[ "$CHARD_VERBOSE" -eq 1 ]] && echo "${YELLOW}Closing Chard processes...${RESET}"
+    if [[ -n "$CHARD_APPS" ]]; then sudo kill -TERM $CHARD_APPS 2>/dev/null; sleep 0.4; fi
+    if [[ -n "$CHARD_DISPLAY" ]]; then sudo kill -TERM $CHARD_DISPLAY 2>/dev/null; sleep 0.3; fi
+    survivors=$(chard_scan_pids)
+    if [[ -n "$survivors" ]]; then
+        [[ "$CHARD_VERBOSE" -eq 1 ]] && echo "${RED}Forcing closed: $survivors${RESET}"
+        sudo kill -9 $survivors 2>/dev/null
+        sleep 0.2
+    fi
+    CHARD_SESSION_LIST="$(chard_scan_pids)"
+    return 0
+}
 
 cleanup_chroot() {
 	sudo stop chard 2>/dev/null
     [[ "$CLEANUP_ENABLED" -eq 1 ]] || return 0
+    chard_kill_session
     echo "${RESET}"
     sudo umount -l "$CHARD_ROOT/run/cras"   2>/dev/null || true
     sleep 0.05
@@ -110,13 +247,19 @@ cleanup_chroot() {
     sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
     sleep 0.05
     sudo setfacl -Rb /run/chrome 2>/dev/null
-	dbus-send --system --print-reply --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:0 2>/dev/null
-	echo
-	echo "${RESET}${GREEN}Chard safely unmounted${RESET}"
-	echo
+	dbus-send --system --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:0 >/dev/null 2>&1
+	if [[ -n "$CHARD_SESSION_LIST" ]]; then
+		sudo kill -9 $CHARD_SESSION_LIST 2>/dev/null
+	fi
+	printf '\033[?25h\033[0m'
+	if [[ "$CHARDQUIET" -ne 1 ]]; then
+		echo
+		echo "${GREEN}Chard safely unmounted${RESET}"
+	fi
 }
 
-trap cleanup_chroot EXIT INT TERM
+trap cleanup_chroot EXIT
+trap 'chard_kill_session' INT TERM HUP
 
 CHARD_RC="$CHARD_ROOT/.chardrc"
 
@@ -275,7 +418,8 @@ export EGL_PLATFORM=wayland
 chard_unmount() { 
     echo
 	sudo stop chard 2>/dev/null
-    echo "${RESET}${YELLOW}Unmounting Chard... ${RESET}"
+    chard_kill_session
+    [[ "$CHARDQUIET" -ne 1 ]] && echo "${YELLOW}Unmounting Chard... ${RESET}"
     sudo umount -l "$CHARD_ROOT/run/cras"   2>/dev/null || true
     sleep 0.05
     sudo umount -l "$CHARD_ROOT/dev/input"  2>/dev/null || true
@@ -373,29 +517,9 @@ chard_unmount() {
     sudo setfacl -Rb /run/chrome 2>/dev/null
 	sleep 0.05
 	echo
-	found=0
-		while IFS= read -r pid; do
-		[[ "$pid" -eq "$$" ]] && continue
-		exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null) || continue
-		cmdline=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
-		if [[ "$exe" == "$CHARD_ROOT"* ]] || [[ "$cmdline" == *"$CHARD_ROOT"* ]]; then
-			if [[ "$cmdline" == *"$CHARD_ROOT/bin/chard"* ]]; then
-				echo "  ${GREEN}PID $pid: $cmdline"
-				echo "   (skipping) ${RESET}"
-				continue
-			fi
-			echo "  ${RED}PID $pid: $cmdline"
-			echo "    (exe: $exe) ${RESET}"
-			sudo kill "$pid" && echo "${RED}    Killed${RESET}" || echo "${RED}    Failed to kill${RESET}"
-			echo
-			found=1
-		fi
-		done < <(ls /proc | grep -E '^[0-9]+$')
-					
-		if [[ "$found" -eq 0 ]]; then
-			echo "${GREEN}No processes found from $CHARD_ROOT ${RESET}"
-			echo
-		fi
+	if [[ -n "$CHARD_SESSION_LIST" ]]; then
+		sudo kill -9 $CHARD_SESSION_LIST 2>/dev/null
+	fi
     #sudo chown -R root:audio /dev/snd 2>/dev/null
     #sudo chown -R root:root /dev/snd/by-path 2>/dev/null
 }
@@ -496,6 +620,7 @@ case "$cmd" in
         ;;
     root)
         CLEANUP_ENABLED=1
+        CHARD_SESSION=1
 		VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 		if [ -s "$VERSION_FILE" ]; then
 		    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
@@ -553,9 +678,6 @@ EOF
 		$CHARD_ROOT/bin/chard_timezone_daemon 2>/dev/null &
         sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
         sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chard_launch_daemon 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chardwire 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chard_hidraw 2>/dev/null
 		
 		sudo cp /etc/resolv.conf "$CHARD_ROOT/etc/resolv.conf" 2>/dev/null
         sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
@@ -674,15 +796,11 @@ EOF
             /bin/error_color
             setfacl -Rb /run/chrome/pulse 2>/dev/null
             setfacl -Rb /run/chrome 2>/dev/null
-			killall -9 chard_scale 2>/dev/null
-            killall -9 pipewire 2>/dev/null
-            killall -9 pipewire-pulse 2>/dev/null
-            killall -9 pulseaudio 2>/dev/null
-            killall -9 chardwire 2>/dev/null
-			killall -9 powercontrol-gui 2>/dev/null
-			killall -9 chard_scale 2>/dev/null
-			killall -9 chard_hidraw 2>/dev/null
-			killall -9 chard_volume 2>/dev/null
+            # No killall/pkill here: this text is part of the chroot wrapper
+            # command line, so pattern kills would hit the chain itself and
+            # bash then dumps the whole script. chard_kill_session closes the
+            # session processes by PID before the unmount.
+            exec 2>/dev/null
             #sudo chown -R root:audio /dev/snd 2>/dev/null
             #sudo chown -R root:root /dev/snd/by-path 2>/dev/null
             sudo chown -R root:root /run/chrome/dconf 2>/dev/null
@@ -708,15 +826,7 @@ EOF
         sudo chown chronos:chronos /run/chrome/pulse 2>/dev/null
         sudo chmod 770 /run/chrome/pulse 2>/dev/null
         sudo $CHARD_ROOT/bin/killall -9 cras_test_client 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chard_launch_daemon 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chardwire 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chard_timezone_daemon 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chard_hidraw 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 chard_volume 2>/dev/null
-		sudo $CHARD_ROOT/bin/killall -9 powercontrol-gui 2>/dev/null
-		chard_shortcut_daemon stop 2>/dev/null
-		sudo pkill -f chard_timezone_daemon 2>/dev/null
-		sudo pkill -f chard_hidraw 2>/dev/null
+		chard_shortcut_daemon stop >/dev/null 2>&1
 		if [ -s "$VERSION_FILE" ]; then
 		    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
 		    if [ "$CHROMEOS_VERSION" -le 103 ]; then
@@ -739,6 +849,7 @@ EOF
         ;;
     chariot)
         CLEANUP_ENABLED=1
+        CHARD_SESSION=1
 		VERSION_FILE="$CHARD_ROOT/.chard_chrome"
         sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
         sudo mount --make-rslave "$CHARD_ROOT"
@@ -834,6 +945,7 @@ EOF
         ;;
     safe)
         CLEANUP_ENABLED=1
+        CHARD_SESSION=1
 		VERSION_FILE="$CHARD_ROOT/.chard_chrome"
         sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
         sudo mount --make-rslave "$CHARD_ROOT"
@@ -922,6 +1034,15 @@ EOF
         ;;
         version)
 			# Denny's Version Checker
+            if [[ "$CHARD_KILLED" -eq 1 || "$CHARD_SESSION" -eq 1 || ! -t 0 ]]; then
+                exit 0
+            fi
+            pcmd=$(tr '\0' ' ' < "/proc/$PPID/cmdline" 2>/dev/null)
+            case "$pcmd" in
+                *chard*|*sommelier*|*daemon*|*steam*|*chariot*)
+                    echo "chard version called by: [$pcmd]" >> /tmp/chard_calls.log
+                    exit 0 ;;
+            esac
 		    if [[ -f "$CHARD_ROOT/bin/chard_version" ]]; then
 			CURRENT_CLEAN=$(grep '^VERSION=' "$CHARD_ROOT/bin/chard_version" | sed -E 's/.*"?([0-9]+\.[0-9]+)"?/\1/')
 			LATEST_RAW=$(curl -Ls "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_version")
@@ -959,6 +1080,14 @@ EOF
 		;;
 		size)
 			chard_size
+		;;
+		procs|cleanup-test)
+			CHARD_DRY_RUN=1
+			CHARD_KILLED=0
+			chard_kill_session
+			if [[ -z "$CHARD_SESSION_LIST" ]]; then
+				echo "${GREEN}No Chard processes running${RESET}"
+			fi
 		;;
 		reinstall|update)
 		    CLEANUP_ENABLED=1
