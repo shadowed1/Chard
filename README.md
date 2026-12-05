@@ -59,7 +59,7 @@ Safely lives inside an existing ChromeOS or Linux install without prepending its
 
 - Open Source and free forever. 
 - Automated rolling-release installer will build everything needed with full hardware detection.
-- Run Linux Apps with GUI support natively inside ChromeOS with GPU acceleration!*
+- Run Linux Apps with GUI support natively inside ChromeOS with GPU acceleration!
 - Audio support over Bluetooth, USB, 3.5mm, and internal speakers with CRAS + pulse virtualization.
 - Supports Flatpak, Steam, Heroic, Wine, and even Mouse Capture/Lock!
 - Can be safely uninstalled at anytime without altering our ChromeOS install!
@@ -204,7 +204,7 @@ Safely lives inside an existing ChromeOS or Linux install without prepending its
 
 - *Requires 16GB of storage, 2GB of RAM, and an internet connection.*
 - *CPU Support: x86_64 & ARM64 - CPU must be 64-bit*
-- *GPU Support: AMD, Intel, NVIDIA, ARM, Mali, Rockchip, Mediatek, Adreno, & Vivanti*
+- *GPU Support: AMD, Intel, NVIDIA, ARM, Mali, Rockchip, Mediatek, Adreno, Asahi, & Vivanti*
 
 <br>
 
