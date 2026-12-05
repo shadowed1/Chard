@@ -309,6 +309,20 @@ esac
 export CHARD_NO_DMABUF
 # <<< END CHARD_GPU_DMABUF_DETECT >>>
 
+REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
+
+if [ -d "$REQUIRED_DIR" ]; then
+    if [ "$ARCH" = "aarch64" ]; then
+        export SDL_VIDEODRIVER=wayland
+        export MESA_LOADER_DRIVER_OVERRIDE=virtio_gpu
+        unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER
+        export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
+        export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/virtio_icd.json
+        export VN_DEBUG=vtest
+        export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
+    fi
+fi
+
 SOMMELIER=(
     sommelier
     -X
