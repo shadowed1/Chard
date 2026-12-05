@@ -227,66 +227,6 @@ else
     export MESA_VK_WSI_DEBUG=linear
 fi
 
-REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
-
-if [ -d "$REQUIRED_DIR" ]; then
-    if [ "$ARCH" = "aarch64" ]; then
-        BASE_DIR="/usr/local/lib/mali-native"
-        ICD_JSON="$BASE_DIR/mali_icd.json"
-        LAYER_DIR="$BASE_DIR/layers"
-        export SDL_VIDEODRIVER=wayland,x11
-        export SDL_VIDEO_DRIVER=wayland,x11
-        export DISPLAY="${DISPLAY:-:0}"
-        export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
-        export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
-        export MALI_ZINK_KOPPER_WAYLAND=1
-        unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE VN_DEBUG
-        CHARD_VK_BACKEND=default
-        if [ -f "$ICD_JSON" ]; then
-            export VK_DRIVER_FILES="$ICD_JSON"
-            export VK_ICD_FILENAMES="$ICD_JSON"
-            if [ -d "$LAYER_DIR" ]; then
-                export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR${VK_ADD_IMPLICIT_LAYER_PATH:+:$VK_ADD_IMPLICIT_LAYER_PATH}"
-            fi
-            CHARD_VK_BACKEND=mali
-        else
-            _venus=$(ls /usr/share/vulkan/icd.d/virtio_icd*.json 2>/dev/null | head -1)
-            if [ -n "$_venus" ] && [ -S "$VTEST_SOCKET_NAME" ]; then
-                export VK_DRIVER_FILES="$_venus"
-                export VK_ICD_FILENAMES="$_venus"
-                export VN_DEBUG=vtest
-                CHARD_VK_BACKEND=venus
-            else
-                unset VK_DRIVER_FILES VK_ICD_FILENAMES
-            fi
-            unset _venus
-        fi
-
-        _gl="${CHARD_GL:-auto}"
-        if [ "$_gl" = auto ]; then
-            if [ -S "$VTEST_SOCKET_NAME" ]; then _gl=virgl
-            elif [ "$CHARD_VK_BACKEND" != default ]; then _gl=zink
-            else _gl=sw
-            fi
-        fi
-        case "$_gl" in
-            virgl)
-                export GALLIUM_DRIVER=virpipe
-                ;;
-            zink)
-                export MESA_LOADER_DRIVER_OVERRIDE=zink
-                export GALLIUM_DRIVER=zink
-                export LIBGL_ALWAYS_SOFTWARE=1
-                ;;
-            sw)
-                export LIBGL_ALWAYS_SOFTWARE=1
-                ;;
-        esac
-        export CHARD_VK_BACKEND CHARD_GL_BACKEND="$_gl"
-        unset _gl
-    fi
-fi
-
 # <<< CHARD_MARCH_NATIVE >>>
 CFLAGS="-march=tigerlake -mabm -mno-kl -mno-sgx -mno-widekl -mshstk --param=l1-cache-line-size=64 --param=l1-cache-size=48 --param=l2-cache-size=6144 -O2 -pipe"
 COMMON_FLAGS="-march=tigerlake -mabm -mno-kl -mno-sgx -mno-widekl -mshstk --param=l1-cache-line-size=64 --param=l1-cache-size=48 --param=l2-cache-size=6144 -O2 -pipe"
@@ -538,19 +478,64 @@ export FILEMANAGER=thunar
 printf "y\n" | xdg-mime default thunar.desktop inode/directory 2>/dev/null
 source "$HOME/.${USER}rc"
 
-ARCH="$(uname -m)"
+REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
 
-if [ "$ARCH" = "aarch64" ]; then
-    export SDL_VIDEODRIVER=wayland
-    export MESA_LOADER_DRIVER_OVERRIDE=virtio_gpu
-    unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER
-    export DISPLAY="${DISPLAY:-:0}"
-    export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
-    export VK_DRIVER_FILES=/usr/share/vulkan/icd.d/virtio_icd.json
-    export VK_ICD_FILENAMES=/usr/share/vulkan/icd.d/virtio_icd.json
-    export VN_DEBUG=vtest
-    export GALLIUM_DRIVER=virpipe
-    export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
+if [ -d "$REQUIRED_DIR" ]; then
+    if [ "$ARCH" = "aarch64" ]; then
+        BASE_DIR="/usr/local/lib/mali-native"
+        ICD_JSON="$BASE_DIR/mali_icd.json"
+        LAYER_DIR="$BASE_DIR/layers"
+        export SDL_VIDEODRIVER=wayland,x11
+        export SDL_VIDEO_DRIVER=wayland,x11
+        export DISPLAY="${DISPLAY:-:0}"
+        export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
+        export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
+        export MALI_ZINK_KOPPER_WAYLAND=1
+        unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE VN_DEBUG
+        CHARD_VK_BACKEND=default
+        if [ -f "$ICD_JSON" ]; then
+            export VK_DRIVER_FILES="$ICD_JSON"
+            export VK_ICD_FILENAMES="$ICD_JSON"
+            if [ -d "$LAYER_DIR" ]; then
+                export VK_ADD_IMPLICIT_LAYER_PATH="$LAYER_DIR${VK_ADD_IMPLICIT_LAYER_PATH:+:$VK_ADD_IMPLICIT_LAYER_PATH}"
+            fi
+            CHARD_VK_BACKEND=mali
+        else
+            _venus=$(ls /usr/share/vulkan/icd.d/virtio_icd*.json 2>/dev/null | head -1)
+            if [ -n "$_venus" ] && [ -S "$VTEST_SOCKET_NAME" ]; then
+                export VK_DRIVER_FILES="$_venus"
+                export VK_ICD_FILENAMES="$_venus"
+                export VN_DEBUG=vtest
+                CHARD_VK_BACKEND=venus
+            else
+                unset VK_DRIVER_FILES VK_ICD_FILENAMES
+            fi
+            unset _venus
+        fi
+
+        _gl="${CHARD_GL:-auto}"
+        if [ "$_gl" = auto ]; then
+            if [ -S "$VTEST_SOCKET_NAME" ]; then _gl=virgl
+            elif [ "$CHARD_VK_BACKEND" != default ]; then _gl=zink
+            else _gl=sw
+            fi
+        fi
+        case "$_gl" in
+            virgl)
+                export GALLIUM_DRIVER=virpipe
+                ;;
+            zink)
+                export MESA_LOADER_DRIVER_OVERRIDE=zink
+                export GALLIUM_DRIVER=zink
+                export LIBGL_ALWAYS_SOFTWARE=1
+                ;;
+            sw)
+                export LIBGL_ALWAYS_SOFTWARE=1
+                ;;
+        esac
+        export CHARD_VK_BACKEND CHARD_GL_BACKEND="$_gl"
+        unset _gl
+    fi
 fi
 
 export CROSD=~/user/MyFiles/Downloads/
