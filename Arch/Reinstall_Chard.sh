@@ -601,7 +601,6 @@ for entry in "${FILES[@]}"; do
     sleep 0.2
 done
 
-if [ -f /home/chronos/user/.bashrc ]; then
     MAX_FPS=$(sudo modetest -c | awk '
     /connected/ { connected=($3=="connected") }
     /^[[:space:]]*#/ && connected {
@@ -618,7 +617,6 @@ exec /usr/bin/Xwayland -fakescreenfps ${MAX_FPS} "\$@"
 EOF
 
     sudo chmod +x "$CHARD_ROOT/bin/chard_Xwayland"
-fi
 
 for file in \
     "$CHARD_ROOT/.chardrc" \
