@@ -24,6 +24,7 @@ fi
 SOMMELIER_DISPLAY="${wayland_sockets[0]}"
 SOMMELIER_DRM_DEVICE="/dev/dri/renderD128"
 # <<< CHARD_GPU_DMABUF_DETECT >>>
+# Meteor Lake and newer Intel Xe GPUs.
 GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
 case "$GPU_ID" in
     0x7d40|0x7d45|0x7d55|0x7d60|0x7dd5|0x7dc0|0x7dc5) CHARD_NO_DMABUF=1 ;;
@@ -38,6 +39,17 @@ case "$GPU_ID" in
 esac
 export CHARD_NO_DMABUF
 # <<< END CHARD_GPU_DMABUF_DETECT >>>
+
+
+
+
+
+
+
+
+
+
+
 
 SOMMELIER_CMD=(
     sommelier
@@ -96,11 +108,12 @@ fi
     sleep 0.1
     color_reset 2>/dev/null &
     sleep 0.1
+    exec 2>&1
     exec bash
-'
+' 2> >(grep -v 'sl_handle_x_connection_event' >&2)
 error_color
 sudo setfacl -Rb /root 2>/dev/null
-killall -9 chardwire 2>/dev/null
+killall -9 chardwire >/dev/null 2>&1
 
 if [ -f /tmp/.pulseaudio_pid ]; then
     kill "$(cat /tmp/.pulseaudio_pid)" 2>/dev/null
