@@ -1913,7 +1913,7 @@ EOF
     sudo -E emerge --oneshot sys-libs/libxcrypt
     sudo -E emerge --oneshot sys-libs/pam
     USE="policykit" sudo -E emerge --oneshot sys-apps/systemd
-    sudo -E emerge -avt dev-util/gdbus-codegen games-util/steam-launcher
+    sudo -E emerge -vt dev-util/gdbus-codegen games-util/steam-launcher
     sudo -E emerge sys-libs/ncurses
     eclean-dist -d
     #STEAM_SCRIPT="/usr/lib/steam/bin_steam.sh"
