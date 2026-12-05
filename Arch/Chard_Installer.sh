@@ -933,6 +933,7 @@ FILES=(
 	"bin/chard_hidraw.sh|$CHARD_ROOT/bin/chard_hidraw|1"
 	"bin/chard_virtio.sh|$CHARD_ROOT/bin/chard_virtio|1"
 	"bin/vulkan_for_mali.sh|$CHARD_ROOT/bin/vulkan_for_mali|1"
+	"bin/chard_modetest.sh|$CHARD_ROOT/bin/chard_modetest|1"
 )
 
 for entry in "${FILES[@]}"; do
