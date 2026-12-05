@@ -7,7 +7,11 @@ MAGENTA=$'\033[35m'
 CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
-ARCH="$(uname -m)"
+
+REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
+
+if [[ -d "$REQUIRED_DIR" ]]; then
+    ARCH="$(uname -m)"
     if [[ "$ARCH" == "aarch64" || "$ARCH" == "arm64" ]]; then
         sudo pacman -S --needed --noconfirm git 2>/dev/null
         sudo pacman -S --needed --noconfirm base-devel 2>/dev/null
@@ -49,9 +53,10 @@ ARCH="$(uname -m)"
         tools/install.sh all
         tools/check-installed.sh
         cd
-        #rm -rf mali-native 2>/dev/null
+        rm -rf mali-native 2>/dev/null
         /bin/chard_sommelier_patch
     else
         echo
-        echo "${BLUE}Not ARM64 system ($ARCH), skipping. ${RESET}"
+        echo "${BLUE}Not an ARM64 Chromebook ($ARCH), skipping ChromeOS ARM64 vulkan setup. ${RESET}"
     fi
+fi
