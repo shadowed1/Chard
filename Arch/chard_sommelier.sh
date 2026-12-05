@@ -44,17 +44,6 @@ esac
 export CHARD_NO_DMABUF
 # <<< END CHARD_GPU_DMABUF_DETECT >>>
 
-
-
-
-
-
-
-
-
-
-
-
 SOMMELIER_CMD=(
     sommelier
     -X
