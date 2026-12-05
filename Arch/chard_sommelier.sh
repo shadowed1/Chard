@@ -110,7 +110,7 @@ fi
     sleep 0.1
     exec 2>&1
     exec bash
-' 2> >(grep -v 'sl_handle_x_connection_event' >&2)
+'
 error_color
 sudo setfacl -Rb /root 2>/dev/null
 killall -9 chardwire >/dev/null 2>&1
