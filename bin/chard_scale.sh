@@ -10,7 +10,6 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 DIM=$'\033[2m'
 RESET=$'\033[0m'
-
 STATE="/.chard_scale"
 BASE_DPI=96
 TARGET_DPI_DEFAULT=120
@@ -179,7 +178,7 @@ print_displays() {
         z=$(ash_zoom "$w" "$h" "$lw" "$lh")
         ui=$(awk -v z="$z" -v s="$CHARD_SCALE" 'BEGIN{printf "%.2f", z*s}')
         eff=$(awk -v p="$p" -v u="$ui" 'BEGIN{printf "%.0f", p/u}')
-        echo "  ${YELLOW}${n}${RESET} ${GREEN}${lw}x${lh}${RESET} @ ${r}Hz  ${mw}x${mh}mm  ${GREEN}${p} PPI${RESET}  Ash ${z}x  UI ${ui}x  (${DIM}${eff} eff. DPI${RESET})"
+        echo "  ${YELLOW}${n}${RESET} ${GREEN}${lw}x${lh}${RESET} ${RED}@${RESET} ${YELLOW}${r}Hz${RESET}  ${CYAN}${mw}x${mh}mm  ${RESET}${GREEN}${p} PPI${RESET}  ${CYAN}Ash ${z}x  UI ${ui}x  ${RESET}(${DIM}${eff} effective DPI${RESET})"
     done
 }
 
@@ -188,9 +187,9 @@ print_ladder() {
     line="${DISPLAYS[0]:-}"
     [[ -z "$line" ]] && return
     read -r n w h r mw mh lw lh <<< "$line"
-    out="  ${DIM}At those scales, apps see ${n} as:${RESET}"
+    out="  ${DIM}${RESET}${BOLD}${GREEN}${n} Scaling:${RESET}${GREEN}"
     for s in 1.00 1.25 1.50 1.75 2.00; do
-        out+="  ${s}x→$(awk -v w="$lw" -v h="$lh" -v s="$s" 'BEGIN{printf "%dx%d", w/s, h/s}')"
+        out+="  ${GREEN}${s}x->$(awk -v w="$lw" -v h="$lh" -v s="$s" 'BEGIN{printf "%dx%d", w/s, h/s}') ${RESET}"
     done
     echo "$out"
 }
@@ -206,27 +205,26 @@ print_status() {
         big "$p" "$best" && best="$p"
     done
 
-    echo "${BOLD}${CYAN}Chard scaling${RESET}"
-    echo "  ${DIM}CHARD_SCALE${RESET}   ${GREEN}${CHARD_SCALE}x${RESET}  (${DIM}${CHARD_SCALE_MODE}${RESET} mode, target ${TARGET_DPI} DPI)"
-    echo "  ${DIM}Sommelier${RESET}     ${DIM}$(sommelier_scale)x${RESET}  (density Sommelier was launched with)"
+    echo "  ${BLUE}${BOLD}Chard Scale:         ${CHARD_SCALE}x${RESET}  ${BLUE}${BOLD}(${CHARD_SCALE_MODE} mode, target ${TARGET_DPI} DPI)${RESET}"
+    echo "  ${CYAN}${BOLD}Sommelier Scale:     $(sommelier_scale)x${RESET}"
     if [[ -n "$rec" && "$rec" != "0.00" ]]; then
-        echo "  ${DIM}PPI ideal${RESET}     ${YELLOW}${rec}x${RESET}  (${best} PPI / ${TARGET_DPI} DPI target; ${BASE_DPI} is pixel-true)"
-        [[ "$rec" != "$CHARD_SCALE" ]] && echo "  ${DIM}chard_scale auto${RESET} to match it, or keep your value"
-        echo "  ${DIM}chard_scale target 96${RESET} for pixel-true UI, ${DIM}target 160${RESET} for a denser one"
+        echo "  ${BOLD}${MAGENTA}Ideal PPI:${RESET}           ${MAGENTA}${BOLD}${rec}x  (${best} PPI / ${TARGET_DPI} DPI target; ${BASE_DPI} is pixel-true)"${RESET}
+        [[ "$rec" != "$CHARD_SCALE" ]] && echo "  ${DIM}chard_scale auto${RESET} to target Ideal PPI."
+        echo "  ${DIM}chard_scale target 96${RESET} for pixel-true UI, ${DIM}target 160${RESET} for higher density"
     fi
     echo
     print_displays
     print_ladder
     echo
     echo "${BOLD}${CYAN}Toolkits${RESET}"
-    echo "  ${DIM}GTK${RESET}     GDK_SCALE=${GREEN}${GDK_SCALE}${RESET} GDK_DPI_SCALE=${GREEN}${GDK_DPI_SCALE}${RESET}  (widgets snap to ${GDK_SCALE}x, fonts take the fraction)"
-    echo "  ${DIM}Qt${RESET}      QT_SCALE_FACTOR=${GREEN}${QT_SCALE_FACTOR}${RESET}"
-    echo "  ${DIM}Electron${RESET}  ELECTRON_FORCE_DEVICE_SCALE_FACTOR=${GREEN}${CHARD_SCALE}${RESET}"
-    echo "  ${DIM}Java${RESET}      sun.java2d.uiScale=${GREEN}${CHARD_SCALE}${RESET}"
-    echo "  ${DIM}Cursor${RESET}    XCURSOR_SIZE=${GREEN}${XCURSOR_SIZE}${RESET} ${XCURSOR_THEME}${DIM}$( [[ "$CHARD_CURSOR_LOCK" == "1" ]] && echo " (locked)" )${RESET}"
+    echo "  ${DIM}GTK${RESET}       GDK_SCALE=${GREEN}${BOLD}${GDK_SCALE}${RESET} GDK_DPI_SCALE=${BOLD}${GREEN}${GDK_DPI_SCALE}${RESET}"
+    echo "  ${DIM}Qt${RESET}        QT_SCALE_FACTOR=${GREEN}${QT_SCALE_FACTOR}${RESET}"
+    echo "  ${DIM}Electron${RESET}  ELECTRON_FORCE_DEVICE_SCALE_FACTOR=${BOLD}${GREEN}${CHARD_SCALE}${RESET}"
+    echo "  ${DIM}Java${RESET}      sun.java2d.uiScale=${BOLD}${GREEN}${CHARD_SCALE}${RESET}"
+    echo "  ${DIM}Cursor${RESET}    XCURSOR_SIZE=${BOLD}${GREEN}${XCURSOR_SIZE}${RESET} ${XCURSOR_THEME}${DIM}$( [[ "$CHARD_CURSOR_LOCK" == "1" ]] && echo " (locked)" )${RESET}"
     echo
-    echo "${DIM}Apps already running keep their old scale; relaunch them.${RESET}"
-    echo "${DIM}Apps launched from this shell pick up the new scale.${RESET}"
+    echo "${DIM}Apps already running keep their old scale - Relaunch them after applying new scaling! ${RESET}"
+    echo
 }
 
 print_env() {
@@ -262,7 +260,7 @@ apply_scale() {
         z=$(ash_zoom "$w" "$h" "$lw" "$lh")
         p=$(panel_ppi "$w" "$h" "$mw" "$mh")
         eff=$(awk -v p="$p" -v s="$CHARD_SCALE" -v z="$z" 'BEGIN{printf "%.0f", p/(s*z)}')
-        echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}  (Ash ${z}x, ${eff} effective DPI on ${n})"
+        echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}${BLUE}${DIM}  (Ash ${z}x, ${eff} effective DPI on ${n}) ${RESET}"
     else
         echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}"
     fi
@@ -337,6 +335,7 @@ run_daemon() {
 }
 
 usage() {
+    echo "${RESET}${CYAN}"
     cat <<EOF
 chard_scale — PPI-aware display scaling for Chard
 
@@ -351,14 +350,15 @@ chard_scale — PPI-aware display scaling for Chard
   chard_scale daemon [secs]       watch the displays and re-tune in auto mode
   chard_scale env                 print the exports, for eval or a script
 
-Apps that are already running keep their old scale; relaunch them.
 EOF
+echo "${RESET}"
 }
 
 load_state
 
 case "${1:-}" in
     "")
+        usage
         print_status
         ;;
     env)
