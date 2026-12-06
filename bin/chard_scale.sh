@@ -267,7 +267,8 @@ apply_scale() {
         echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}"
     fi
     echo "${DIM}GDK ${GDK_SCALE}x widgets + ${GDK_DPI_SCALE}x fonts  |  Qt ${QT_SCALE_FACTOR}x  |  cursor ${XCURSOR_SIZE}px${RESET}"
-    echo "${DIM}Relaunch any app already open to see it.${RESET}"
+    echo "${DIM}Relaunch app already open to update.${RESET}"
+    echo
 }
 
 set_cursor() {
