@@ -10,6 +10,7 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 DIM=$'\033[2m'
 RESET=$'\033[0m'
+
 STATE="/.chard_scale"
 BASE_DPI=96
 TARGET_DPI_DEFAULT=120
@@ -260,12 +261,12 @@ apply_scale() {
         z=$(ash_zoom "$w" "$h" "$lw" "$lh")
         p=$(panel_ppi "$w" "$h" "$mw" "$mh")
         eff=$(awk -v p="$p" -v s="$CHARD_SCALE" -v z="$z" 'BEGIN{printf "%.0f", p/(s*z)}')
-        echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}${BLUE}${DIM}  (Ash ${z}x, ${eff} effective DPI on ${n}) ${RESET}"
+        echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}${CYAN}  (Ash ${z}x, ${eff} effective DPI on ${n}) ${RESET}"
     else
         echo "${GREEN}Scale ${CHARD_SCALE}x applied${RESET}"
     fi
     echo "${DIM}GDK ${GDK_SCALE}x widgets + ${GDK_DPI_SCALE}x fonts  |  Qt ${QT_SCALE_FACTOR}x  |  cursor ${XCURSOR_SIZE}px${RESET}"
-    echo "${DIM}Relaunch app already open to update.${RESET}"
+    echo "${DIM}Relaunch apps already open to update.${RESET}"
     echo
 }
 
