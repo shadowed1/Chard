@@ -6,6 +6,15 @@ wayland_sockets=("$XDG_RUNTIME_DIR"/wayland-*)
 shopt -u nullglob
 ARCH="$(uname -m)"
 
+RED=$'\033[31m'
+GREEN=$'\033[32m'
+YELLOW=$'\033[33m'
+BLUE=$'\033[34m'
+MAGENTA=$'\033[35m'
+CYAN=$'\033[36m'
+BOLD=$'\033[1m'
+RESET=$'\033[0m'
+
 if [[ ${#wayland_sockets[@]} -eq 0 ]]; then
     echo "Error: No Wayland sockets found" >&2
     SOMMELIER_DISPLAY="$XDG_RUNTIME_DIR/wayland-0"
@@ -43,6 +52,7 @@ esac
 export CHARD_NO_DMABUF
 # <<< END CHARD_GPU_DMABUF_DETECT >>>
 
+echo "${MAGENTA}"
 SOMMELIER_CMD=(
     sommelier
     -X
