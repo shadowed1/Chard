@@ -295,18 +295,21 @@ WINDOWED_ACCELERATORS="${WINDOWED_ACCELERATORS}<Alt><Shift>l,"                  
 
 # <<< CHARD_GPU_DMABUF_DETECT >>>
 GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
+
 case "$GPU_ID" in
-    0x7d40|0x7d45|0x7d55|0x7d60|0x7dd5|0x7dc0|0x7dc5) CHARD_NO_DMABUF=1 ;;
+    0x7d[0-9a-fA-F][0-9a-fA-F]|0x7e[0-9a-fA-F][0-9a-fA-F])
+        CHARD_NO_DMABUF=1
+        ;;
     *)
-        GPU_DEC=$((0x${GPU_ID#0x}))
-        if (( GPU_DEC >= 0x7d40 && GPU_DEC <= 0x7dff )) || (( GPU_DEC >= 0x7e00 && GPU_DEC <= 0x7eff )); then
-            CHARD_NO_DMABUF=1
-        else
-            CHARD_NO_DMABUF=0
-        fi
+        CHARD_NO_DMABUF=0
         ;;
 esac
+
 export CHARD_NO_DMABUF
+
+if [[ "${CHARD_NO_DMABUF:-0}" != "1" ]]; then
+    SOMMELIER_CMD+=(--enable-linux-dmabuf)
+fi
 # <<< END CHARD_GPU_DMABUF_DETECT >>>
 
 REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
