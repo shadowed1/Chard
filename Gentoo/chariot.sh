@@ -1639,7 +1639,6 @@ checkpoint_152() {
     flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
     # rm -rf /var/tmp/portage/sys-apps/flatpak-*
     chown -R 1000:1000 ~/.local/share/flatpak
-    
     sudo chmod u+s /usr/local/bubblepatch/bin/bwrap
 }
 run_checkpoint 152 "Chardpak" checkpoint_152
@@ -1654,10 +1653,6 @@ checkpoint_154() {
     sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/Gentoo/chard_wrappers.sh" -o "/bin/chard_wrappers" 2>/dev/null
     sudo chmod +x /bin/chard_wrappers 2>/dev/null
     sudo /bin/chard_wrappers 2>/dev/null
-    sudo rm -rf /bin/chard_wrappers 2>/dev/null
-    sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_downgrade_bwrap_flatpak.sh" -o "/bin/chard_downgrade_bwrap_flatpak" 2>/dev/null
-    sudo chmod +x /bin/chard_downgrade_bwrap_flatpak 2>/dev/null
-    /bin/chard_downgrade_bwrap_flatpak 2>/dev/null
 }
 run_checkpoint 154 "chard_wrappers" checkpoint_154
 
@@ -1947,6 +1942,9 @@ checkpoint_157() {
         echo
         echo "${BLUE}Not ARM64 system ($ARCH), skipping. ${RESET}"
     fi
+    sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_downgrade_bwrap_flatpak.sh" -o "/bin/chard_downgrade_bwrap_flatpak"
+    sudo chmod +x /bin/chard_downgrade_bwrap_flatpak
+    /bin/chard_downgrade_bwrap_flatpak
 }
 run_checkpoint 157 "virtio" checkpoint_157
 
