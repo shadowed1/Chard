@@ -4,6 +4,7 @@
 # chard_shortcut_daemon stop - stop daemon
 # chard_shortcut_daemon status - check if daemon is running
 # chard_shortcut_daemon sync - one-shot sync then exit
+# chard_shortcut_daemon check - diagnostics (bridge daemon + missing icons)
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -17,6 +18,7 @@ LOG_FILE="/tmp/chard_shortcut_daemon.log"
 PID_FILE="/tmp/chard_shortcut_daemon.pid"
 STATE_FILE="/tmp/chard_shortcut_daemon.state"
 POLL_INTERVAL=20
+
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG_FILE"
 }
@@ -30,7 +32,7 @@ resolve_paths() {
     if [ -n "$CHARD_ROOT" ] && [ -f "$CHARD_ROOT/.install_path" ]; then
         CHARD_ROOT=$(sudo cat "$CHARD_ROOT/.install_path")
     elif [ -f "$DEFAULT_CHARD_ROOT/.install_path" ]; then
-        CHARD_ROOT=$(sudo cat "$DEFAULT_CHARD_ROOT/.install_path")
+        CHARD_ROOT="$DEFAULT_CHARD_ROOT"
     else
         CHARD_ROOT="$DEFAULT_CHARD_ROOT"
     fi
@@ -38,232 +40,53 @@ resolve_paths() {
     [ -z "$U_HASH" ] && die "Could not resolve user hash from /home/.shadow/"
     CHARD_HOME=$(cat "$CHARD_ROOT/.chard_home" 2>/dev/null || echo "/home/chronos")
     CHARD_APPS="$CHARD_ROOT/usr/share/applications"
+    CHARD_APPS_USER="$CHARD_ROOT/$CHARD_HOME/.local/share/applications"
     CHARD_APPS_FLATPAK="$CHARD_ROOT/$CHARD_HOME/.local/share/flatpak/exports/share/applications"
     ICONS_HICOLOR_FLATPAK="$CHARD_ROOT/$CHARD_HOME/.local/share/flatpak/exports/share/icons/hicolor"
     ICONS_HICOLOR="$CHARD_ROOT/usr/share/icons/hicolor"
     ICONS_PIXMAPS="$CHARD_ROOT/usr/share/pixmaps"
     SHARED="/home/chronos/user/MyFiles/Downloads/chard_icons"
-    ICON_SERVICE_BASE="/home/user/$U_HASH/app_service/icons"
-    mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons"
+    STEAM_DIR="$CHARD_ROOT/$CHARD_HOME/.local/share/Steam"
+    mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons" "$SHARED/icons_src"
 }
 
-generate_app_id() {
-    echo -n "crostini:termina/penguin/chard-$1" | \
-        sha256sum | head -c 32 | tr '[:lower:]' '[:upper:]' | \
-        tr '0123456789ABCDEF' 'abcdefghijklmnop'
-}
-
-find_png() {
-    local icon_name="$1"
-    for size in 256 128 96 64 48 32 16; do
-        local p="$ICONS_HICOLOR/${size}x${size}/apps/${icon_name}.png"
-        [ -f "$p" ] && echo "$p" && return
-        p="$ICONS_HICOLOR/${size}x${size}/${icon_name}.png"
-        [ -f "$p" ] && echo "$p" && return
-    done
-    for size in 256 128 96 64 48 32 16; do
-        local p="$ICONS_HICOLOR_FLATPAK/${size}x${size}/apps/${icon_name}.png"
-        [ -f "$p" ] && echo "$p" && return
-        p="$ICONS_HICOLOR_FLATPAK/${size}x${size}/${icon_name}.png"
-        [ -f "$p" ] && echo "$p" && return
-    done
-    local p="$ICONS_PIXMAPS/${icon_name}.png"
-    [ -f "$p" ] && echo "$p" && return
-    find "$ICONS_HICOLOR" "$ICONS_HICOLOR_FLATPAK" -name "${icon_name}.png" 2>/dev/null | head -1
-}
-
-install_icons() {
-    local icon_name="$1"
-    local app_id="$2"
-    local icon_dir="/home/user/$U_HASH/app_service/icons/$app_id"
-    local shared_icon_dir="$SHARED/icons/$app_id"
-    sudo mkdir -p "$icon_dir"
-    sudo chmod 755 "$icon_dir"
-    mkdir -p "$shared_icon_dir"
-    local count=0
-    local best_src=""
-
-    for size in 16 32 48 64 96 128 256; do
-        local src="$ICONS_HICOLOR/${size}x${size}/apps/${icon_name}.png"
-        [ -f "$src" ] || src="$ICONS_HICOLOR/${size}x${size}/${icon_name}.png"
-        [ -f "$src" ] || src="$ICONS_HICOLOR_FLATPAK/${size}x${size}/apps/${icon_name}.png"
-        [ -f "$src" ] || src="$ICONS_HICOLOR_FLATPAK/${size}x${size}/${icon_name}.png"
-
-        if [ -f "$src" ]; then
-            sudo cp "$src" "$icon_dir/${size}.png"
-            sudo chmod 644 "$icon_dir/${size}.png"
-            cp "$src" "$shared_icon_dir/${size}.png"
-            count=$((count + 1))
-            best_src="$src"
-        fi
-    done
-
-    [ -z "$best_src" ] && best_src=$(find_png "$icon_name")
-
-    if [ -n "$best_src" ]; then
-        for size in 16 32 48 64 96 128 256; do
-            if [ ! -f "$icon_dir/${size}.png" ]; then
-                sudo cp "$best_src" "$icon_dir/${size}.png"
-                sudo chmod 644 "$icon_dir/${size}.png"
-                cp "$best_src" "$shared_icon_dir/${size}.png"
-                count=$((count + 1))
-            fi
+watch_sum() {
+    {
+        for dir in "$CHARD_APPS" "$CHARD_APPS_USER" "$CHARD_APPS_FLATPAK"; do
+            [ -d "$dir" ] || continue
+            find "$dir" -maxdepth 1 -name '*.desktop' -printf '%f %T@\n' 2>/dev/null
         done
+        find "$STEAM_DIR/steamapps" -maxdepth 1 -name 'appmanifest_*.acf' \
+            -printf '%f %T@\n' 2>/dev/null
+        find "$SHARED/icons_src" -maxdepth 2 -name '*.png' -printf '%p %T@\n' 2>/dev/null
+    } | sort | sha256sum | cut -d' ' -f1
+}
+
+run_svg_in_chard() {
+    [ "${CHARD_AUTO_SVG:-1}" = "1" ] || return 0
+    [ -f "$CHARD_ROOT/bin/chard_svg" ] || return 0
+
+    staged=$(ls "$SHARED/icons_src" 2>/dev/null | wc -l)
+    if [ "$staged" = "0" ]; then
+        log "No staged icons - running chard_svg inside Chard"
+        timeout 300 sudo chroot "$CHARD_ROOT" /bin/bash -c \
+            "HOME=/home/chronos PATH=/bin:/usr/bin /bin/chard_svg" >> "$LOG_FILE" 2>&1
     fi
-
-    echo "$icon_name" > "$shared_icon_dir/.icon_name"
-    echo $count
-}
-
-remove_shortcut() {
-    local desktop_file_id="$1"
-    local app_id
-    app_id=$(generate_app_id "$desktop_file_id")
-    local icon_dir="$ICON_SERVICE_BASE/$app_id"
-    local shared_icon_dir="$SHARED/icons/$app_id"
-    local desktop_stub="$SHARED/desktops/chard-${desktop_file_id}.desktop"
-    sudo rm -rf "$icon_dir"
-    rm -rf "$shared_icon_dir"
-    rm -f "$desktop_stub"
-    log "Removed: $desktop_file_id ($app_id)"
-}
-write_desktop_stub() {
-    local desktop_file_id="$1"
-    local name="$2"
-    local icon="$3"
-    local wm_class="$4"
-    cat > "$SHARED/desktops/chard-${desktop_file_id}.desktop" << DESKTOP
-[Desktop Entry]
-Type=Application
-Name=$name
-Exec=/bin/chard_bridge $desktop_file_id
-Icon=$icon
-Terminal=false
-NoDisplay=false
-StartupWMClass=$wm_class
-DESKTOP
-}
-
-desktop_fingerprint() {
-    local df="$1"
-    grep -E '^(Name|Icon|StartupWMClass|NoDisplay|OnlyShowIn|Type)=' "$df" | sha256sum | cut -d' ' -f1
-}
-
-state_get() {
-    local id="$1"
-    grep "^$id " "$STATE_FILE" 2>/dev/null | awk '{print $2}'
-}
-
-state_set() {
-    local id="$1" fp="$2"
-    sed -i "/^$id /d" "$STATE_FILE" 2>/dev/null
-    echo "$id $fp" >> "$STATE_FILE"
-}
-
-state_remove() {
-    local id="$1"
-    sed -i "/^$id /d" "$STATE_FILE" 2>/dev/null
-}
-
-state_all_ids() {
-    awk '{print $1}' "$STATE_FILE" 2>/dev/null
-}
-
-should_register() {
-    local df="$1"
-    local type no_display only_show
-    type=$(grep -m1 '^Type=' "$df" | cut -d= -f2 | tr -d '[:space:]')
-    no_display=$(grep -m1 '^NoDisplay=' "$df" | cut -d= -f2 | tr -d '[:space:]')
-    only_show=$(grep -m1 '^OnlyShowIn=' "$df" | cut -d= -f2)
-    [ "$type" != "Application" ] && return 1
-    [ "$no_display" = "true" ] && return 1
-    echo "$only_show" | grep -q "XFCE" && return 1
-    return 0
-}
-
-current_ids() {
-    for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_FLATPAK"/*.desktop; do
-        [ -f "$df" ] || continue
-        should_register "$df" || continue
-        basename "$df" .desktop
-    done
 }
 
 do_sync() {
-    [ -f "$STATE_FILE" ] || touch "$STATE_FILE"
-    local added=0 removed=0 updated=0
-    for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_FLATPAK"/*.desktop; do
-        [ -f "$df" ] || continue
-        should_register "$df" || continue
-        local id fp_new fp_old
-        id=$(basename "$df" .desktop)
-        fp_new=$(desktop_fingerprint "$df")
-        fp_old=$(state_get "$id")
-        if [ -z "$fp_old" ]; then
-            local name icon wm_class app_id icons_count
-            name=$(grep -m1 '^Name=' "$df" | cut -d= -f2-)
-            icon=$(grep -m1 '^Icon=' "$df" | cut -d= -f2 | tr -d '[:space:]')
-            wm_class=$(grep -m1 '^StartupWMClass=' "$df" | cut -d= -f2 | tr -d '[:space:]')
-            [ -z "$wm_class" ] && wm_class="$id"
-            app_id=$(generate_app_id "$id")
-            icons_count=$(install_icons "$icon" "$app_id")
-            write_desktop_stub "$id" "$name" "$icon" "$wm_class"
-            state_set "$id" "$fp_new"
-            log "Added: $id ($app_id, $icons_count icons)"
-            added=$((added + 1))
-        elif [ "$fp_new" != "$fp_old" ]; then
-            local name icon wm_class app_id icons_count
-            name=$(grep -m1 '^Name=' "$df" | cut -d= -f2-)
-            icon=$(grep -m1 '^Icon=' "$df" | cut -d= -f2 | tr -d '[:space:]')
-            wm_class=$(grep -m1 '^StartupWMClass=' "$df" | cut -d= -f2 | tr -d '[:space:]')
-            [ -z "$wm_class" ] && wm_class="$id"
-            app_id=$(generate_app_id "$id")
-            icons_count=$(install_icons "$icon" "$app_id")
-            write_desktop_stub "$id" "$name" "$icon" "$wm_class"
-            state_set "$id" "$fp_new"
-            log "Updated: $id ($app_id)"
-            updated=$((updated + 1))
-        fi
-    done
-    local current_list
-    current_list=$(current_ids)
-    while IFS= read -r installed_id; do
-        [ -z "$installed_id" ] && continue
-        if ! echo "$current_list" | grep -qx "$installed_id"; then
-            remove_shortcut "$installed_id"
-            state_remove "$installed_id"
-            removed=$((removed + 1))
-        fi
-    done < <(state_all_ids)
-    if [ $((added + updated + removed)) -gt 0 ]; then
-        touch "$SHARED/.sync_now"
-        sudo chown -R 1000:1000 "$SHARED/" 2>/dev/null
-        log "Sync complete — added=$added updated=$updated removed=$removed"
-    fi
+    run_svg_in_chard
+    sudo "$CHARD_ROOT/bin/chard_shortcut" sync
 }
 
-apps_dir_checksum() {
-    find "$CHARD_APPS" "$CHARD_APPS_FLATPAK" -maxdepth 1 -name '*.desktop' -printf '%f %T@\n' 2>/dev/null \
-        | sort | sha256sum | cut -d' ' -f1
-}
-
-pid_write() {
-    echo $$ > "$PID_FILE"
-}
-
-pid_read() {
-    cat "$PID_FILE" 2>/dev/null
-}
-
+pid_write() { echo $$ > "$PID_FILE"; }
+pid_read() { cat "$PID_FILE" 2>/dev/null; }
 pid_running() {
     local pid
     pid=$(pid_read)
     [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
 }
-
-pid_clear() {
-    rm -f "$PID_FILE"
-}
+pid_clear() { rm -f "$PID_FILE"; }
 
 on_exit() {
     log "Daemon stopping (PID $$)"
@@ -271,7 +94,7 @@ on_exit() {
 }
 
 on_term() {
-    log "Received SIGTERM — shutting down"
+    log "Received SIGTERM - shutting down"
     exit 0
 }
 
@@ -281,16 +104,16 @@ run_daemon() {
     trap on_term TERM INT
     pid_write
     log "chard_shortcut_daemon started (PID $$, $CHARD_ROOT, poll=${POLL_INTERVAL}s)"
-    do_sync
+    do_sync >> "$LOG_FILE" 2>&1
     local last_checksum=""
     while true; do
         sleep "$POLL_INTERVAL"
         local current_checksum
-        current_checksum=$(apps_dir_checksum)
-
+        current_checksum=$(watch_sum)
         if [ "$current_checksum" != "$last_checksum" ]; then
             last_checksum="$current_checksum"
-            do_sync
+            do_sync >> "$LOG_FILE" 2>&1
+            log "Sync complete"
         fi
     done
 }
@@ -317,9 +140,11 @@ case "$CMD" in
             echo "${GREEN}chard_shortcut_daemon already running (PID $(pid_read)) ${RESET}" >&2
             exit 0
         fi
+        resolve_paths
         nohup "$0" _run >> "$LOG_FILE" 2>&1 &
         echo
         echo "${CYAN}[Chard Shortcut daemon] started (PID $!) ${RESET}"
+        echo "${YELLOW}log: ${BOLD}$LOG_FILE${RESET}"
         ;;
 
     stop)
@@ -344,6 +169,8 @@ case "$CMD" in
     status)
         if pid_running; then
             echo "${CYAN}chard_shortcut_daemon running (PID $(pid_read)) ${RESET}"
+            echo "${YELLOW}last log lines:${RESET}"
+            tail -6 "$LOG_FILE" 2>/dev/null
         else
             echo "${RED}chard_shortcut_daemon not running ${RESET}"
         fi
@@ -356,6 +183,11 @@ case "$CMD" in
         echo "${GREEN}One-shot sync complete. See $LOG_FILE for details. ${RESET}"
         ;;
 
+    check)
+        resolve_paths
+        sudo "$CHARD_ROOT/bin/chard_shortcut" check
+        ;;
+
     _run)
         resolve_paths
         sync_aliases
@@ -363,11 +195,6 @@ case "$CMD" in
         ;;
 
     *)
-        echo "Usage: $0 {start|stop|status|sync}" >&2
-        if pid_running; then
-            echo "${CYAN}chard_shortcut_daemon running (PID $(pid_read)) ${RESET}"
-        else
-            echo "${RED}chard_shortcut_daemon not running ${RESET}"
-        fi
+        echo "Usage: $0 {start|stop|status|sync|check}" >&2
         ;;
 esac
