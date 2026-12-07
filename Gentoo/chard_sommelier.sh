@@ -297,10 +297,7 @@ WINDOWED_ACCELERATORS="${WINDOWED_ACCELERATORS}<Alt><Shift>l,"                  
 GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
 
 case "$GPU_ID" in
-    # MTL
-    0x7d40|0x7d60|0x7d45|0x7d55|0x7dd5|\
-    # ARL
-    0x7d41|0x7d51|0x7d67|0x7dd1|0xb640)
+    0x7d40|0x7d60|0x7d45|0x7d55|0x7dd5|0x7d41|0x7d51|0x7d67|0x7dd1|0xb640)
         CHARD_NO_DMABUF=1
         ;;
     *)
@@ -348,7 +345,7 @@ SOMMELIER=(
 )
 
 if [[ "${CHARD_NO_DMABUF:-0}" != "1" ]]; then
-    SOMMELIER_CMD+=(--enable-linux-dmabuf)
+    SOMMELIER+=(--enable-linux-dmabuf)
 fi
 
    # TODO: This could benefit from some reconsideration/more work
