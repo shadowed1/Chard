@@ -314,18 +314,17 @@ export EGL_PLATFORM=wayland
 export QT_QPA_PLATFORM=xcb
 export GDK_BACKEND=x11
 
-if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
-    eval "$(dbus-launch --sh-syntax )"
-    export DBUS_SESSION_BUS_ADDRESS
-    export DBUS_SESSION_BUS_PID
-fi
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/chrome/bus
 
-CHARD_DBUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS/unix:path=\/tmp\//unix:path=$CHARD_ROOT\/tmp\/}"
+if [ "$(id -u)" = 1000 ]; then
+    if [ ! -S /run/chrome/bus ]; then
+        dbus-daemon --session --fork --address="$DBUS_SESSION_BUS_ADDRESS" || return 1
+    fi
 
-sudo tee "/.chard_dbus" >/dev/null <<EOF
-export DBUS_SESSION_BUS_ADDRESS='$CHARD_DBUS_ADDRESS'
-export DBUS_SESSION_BUS_PID='$DBUS_SESSION_BUS_PID'
+    sudo tee "/.chard_dbus" >/dev/null <<EOF
+export DBUS_SESSION_BUS_ADDRESS='$DBUS_SESSION_BUS_ADDRESS'
 EOF
+fi
 
 export LIBGL_DRIVERS_PATH="/usr/lib64/dri:/usr/lib/dri"
 export LIBEGL_DRIVERS_PATH="/usr/lib64/dri:/usr/lib/dri"
