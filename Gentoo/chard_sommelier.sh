@@ -1,6 +1,7 @@
 #!/bin/bash
 # chard_sommelier-x
 # version 4
+# wow whomstever made this is a goat fr
 CHARD_HOME=$(cat /.chard_home)
 CHARD_USER=$(cat /.chard_user)
 XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
@@ -354,13 +355,11 @@ if [[ "${CHARD_NO_DMABUF:-0}" != "1" ]]; then
 fi
 
    # TODO: This could benefit from some reconsideration/more work
+   # facts
    "${SOMMELIER[@]}" -- bash -c '
    sleep 0.1
     export DISPLAY=$(ls /tmp/.X11-unix | sed "s/^X/:/" | head -n1)
     [ -f ~/.bashrc ] && source ~/.bashrc
-    if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
-        eval "$(dbus-launch --sh-syntax)"
-    fi
     cd ~/
     powercontrol-gui 2>/dev/null &
     sleep 0.1
