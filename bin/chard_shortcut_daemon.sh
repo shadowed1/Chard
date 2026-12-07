@@ -144,7 +144,6 @@ case "$CMD" in
         nohup "$0" _run >> "$LOG_FILE" 2>&1 &
         echo
         echo "${CYAN}[Chard Shortcut daemon] started (PID $!) ${RESET}"
-        echo "${CYAN}${DIM}log: $LOG_FILE${RESET}"
         ;;
 
     stop)
