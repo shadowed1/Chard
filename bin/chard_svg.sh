@@ -1,4 +1,10 @@
 #!/bin/bash
+# chard_svg
+
+# chard_svg            everything
+# chard_svg steam      Steam library only
+# chard_svg --force    rewrite icons that already exist
+# Thanks for Days for the early documentation!
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -15,20 +21,42 @@ if ! ls /.chardrc > /dev/null 2>&1; then
     exit 1
 fi
 
-if ! command -v inkscape &>/dev/null; then
+SIZES="16 24 32 48 64 96 128 256"
+MODE="all"
+FORCE=0
+for a in "$@"; do
+    case "$a" in
+        steam)  MODE="steam" ;;
+        icons)  MODE="icons" ;;
+        --force) FORCE=1 ;;
+        --help|-h) echo "Usage: chard_svg [all|steam|icons] [--force]"; exit 0 ;;
+    esac
+done
+
+if ! command -v inkscape &>/dev/null && ! command -v rsvg-convert &>/dev/null; then
     echo "${RED}Inkscape is not installed. Installing Inkscape${RESET}"
     sleep 3
-    sudo pacman -S --noconfirm inkscape 2>/dev/null
-    sudo -E emerge -S inkscape 2>/dev/null
+    sudo pacman -S --noconfirm inkscape librsvg 2>/dev/null
+    sudo -E emerge -S inkscape librsvg 2>/dev/null
 fi
+
+CHARD_HOME=$(cat /.chard_home 2>/dev/null | tr -d '[:space:]')
+[ -z "$CHARD_HOME" ] && CHARD_HOME="home/chronos"
+
+SHARED=""
+for d in "/$CHARD_HOME/user/MyFiles/Downloads" "/mnt/chromeos/MyFiles/Downloads"; do
+    [ -d "$d" ] && { SHARED="$d"; break; }
+done
+[ -z "$SHARED" ] && SHARED="$HOME/MyFiles/Downloads"
+STAGE="$SHARED/chard_icons/icons_src"
+mkdir -p "$STAGE"
 
 ICON_ROOTS=(
     "/usr/share/icons/hicolor"
+    "$HOME/.local/share/icons/hicolor"
     "$HOME/.local/share/flatpak/exports/share/icons/hicolor"
 )
 ICONS_PIXMAPS="/usr/share/pixmaps"
-
-SIZES=(16 32 48 64 96 128 256)
 
 PROCESSED_FILE="$HOME/.chard_processed_svgs"
 touch "$PROCESSED_FILE"
@@ -36,24 +64,49 @@ touch "$PROCESSED_FILE"
 converted=0
 skipped=0
 failed=0
+normalised=0
+steam_done=0
 
-echo "${CYAN}${BOLD}Converting SVG icons to PNG for ChromeOS compatibility...${RESET}"
-echo
+HAS_PIL=0
+python3 -c "import PIL" 2>/dev/null && HAS_PIL=1
 
-already_processed() {
-    grep -Fxq "$1" "$PROCESSED_FILE"
+if [ "$MODE" != "steam" ]; then
+    echo "${CYAN}${BOLD}Converting SVG icons to PNG for ChromeOS compatibility...${RESET}"
+    echo
+    echo "${CYAN}Target sizes: ${BOLD}$SIZES${RESET}"
+    echo
+    echo "${CYAN}Processing scalable icons${RESET}"
+    echo
+fi
+
+icon_dest() {
+    local root="$1" size="$2" stem="$3" dir
+    dir="$root/${size}x${size}/apps"
+    if [ -w "$dir" ] || { mkdir -p "$dir" 2>/dev/null && [ -w "$dir" ]; }; then
+        echo "$dir/$stem.png"
+    else
+        dir="$HOME/.local/share/icons/hicolor/${size}x${size}/apps"
+        mkdir -p "$dir" 2>/dev/null
+        echo "$dir/$stem.png"
+    fi
 }
 
 convert_svg() {
-    local src="$1"
-    local dest="$2"
-    local size="$3"
+    local src="$1" dest="$2" size="$3"
 
-    [ -f "$dest" ] && return 0
+    [ -f "$dest" ] && [ "$FORCE" = "0" ] && return 0
 
     mkdir -p "$(dirname "$dest")"
 
-    timeout 10s inkscape \
+    if command -v rsvg-convert &>/dev/null; then
+        timeout 10s rsvg-convert -w "$size" -h "$size" "$src" -o "$dest" >/dev/null 2>&1
+        if [ $? -eq 0 ] && [ -s "$dest" ]; then
+            converted=$((converted + 1))
+            return 0
+        fi
+    fi
+
+    timeout 20s inkscape \
         --export-type=png \
         --export-width="$size" \
         --export-height="$size" \
@@ -77,70 +130,244 @@ convert_svg() {
     return 1
 }
 
-echo
-echo "${CYAN}Processing scalable icons${RESET}"
-echo
-
-for root in "${ICON_ROOTS[@]}"; do
-    for d in "$root/scalable/apps" "$root/scalable"; do
-        [ -d "$d" ] || continue
-        while IFS= read -r -d '' svg; do
-            already_processed "$svg" && continue
-            icon_name=$(basename "$svg" .svg)
-            for size in "${SIZES[@]}"; do
-                dest="$root/${size}x${size}/apps/${icon_name}.png"
-                [ -f "$dest" ] && { skipped=$((skipped + 1)); continue; }
-                printf "  ${YELLOW}%-40s${RESET} ${GREEN}->${RESET} ${BLUE}%sx%s${RESET}\n" \
-                    "$icon_name" "$size" "$size"
-                convert_svg "$svg" "$dest" "$size" || break
-            done
-            echo "$svg" >> "$PROCESSED_FILE"
-        done < <(find "$d" -maxdepth 1 -name "*.svg" -print0 2>/dev/null)
+stage_set() {
+    local stem="$1" dir="$2"
+    local outdir="$STAGE/$stem"
+    mkdir -p "$outdir" 2>/dev/null || return 0
+    local n=0
+    for size in $SIZES; do
+        for root in "${ICON_ROOTS[@]}"; do
+            src="$root/${size}x${size}/apps/$stem.png"
+            [ -f "$src" ] || src="$root/${size}x${size}/$stem.png"
+            [ -f "$src" ] && break
+        done
+        [ -f "$src" ] || src="$ICONS_PIXMAPS/$stem.png"
+        [ -f "$src" ] && { cp "$src" "$outdir/$size.png" 2>/dev/null && n=$((n+1)); }
     done
-done
+    return $n
+}
 
-echo
-echo "${CYAN}Processing existing sized icon directories...${RESET}"
+if [ "$MODE" != "steam" ]; then
+    for root in "${ICON_ROOTS[@]}"; do
+        for d in "$root/scalable/apps" "$root/scalable"; do
+            [ -d "$d" ] || continue
+            while IFS= read -r -d '' svg; do
+                already_processed=$(grep -Fxq "$svg" "$PROCESSED_FILE" && echo 1 || echo 0)
+                if [ "$already_processed" = "1" ]; then
+                    stage_set "$icon_name" 2>/dev/null || true
+                    stage_set "$(basename "$svg" .svg)"
+                    continue
+                fi
+                icon_name=$(basename "$svg" .svg)
 
-for root in "${ICON_ROOTS[@]}"; do
-    for size in "${SIZES[@]}"; do
-        dir="$root/${size}x${size}/apps"
-        [ -d "$dir" ] || continue
+                for size in $SIZES; do
+                    dest=$(icon_dest "$root" "$size" "$icon_name")
+                    [ -f "$dest" ] && { skipped=$((skipped + 1)); continue; }
+                    printf "  ${YELLOW}%-40s${RESET} ${GREEN}->${RESET} ${BLUE}%sx%s${RESET}\n" \
+                        "$icon_name" "$size" "$size"
+                    convert_svg "$svg" "$dest" "$size" || break
+                done
+                stage_set "$icon_name"
+                echo "$svg" >> "$PROCESSED_FILE"
+            done < <(find "$d" -maxdepth 1 -name "*.svg" -print0 2>/dev/null)
+        done
+    done
 
-        while IFS= read -r -d '' svg; do
+    echo
+    echo "${CYAN}Normalising existing sized icons...${RESET}"
 
-            if already_processed "$svg"; then
-                continue
+    declare -A SEEN_STEMS
+    for root in "${ICON_ROOTS[@]}"; do
+        for size in $SIZES; do
+            dir="$root/${size}x${size}/apps"
+            [ -d "$dir" ] || continue
+            for png in "$dir"/*.png; do
+                [ -f "$png" ] || continue
+                stem=$(basename "$png" .png)
+                key="$root|$stem"
+                [ -n "${SEEN_STEMS[$key]}" ] && continue
+                SEEN_STEMS[$key]=1
+
+                missing=0
+                for s in $SIZES; do
+                    [ -f "$root/${s}x${s}/apps/$stem.png" ] ||                     [ -f "$HOME/.local/share/icons/hicolor/${s}x${s}/apps/$stem.png" ] ||                     missing=$((missing + 1))
+                done
+
+                if [ "$missing" = "0" ]; then
+                    stage_set "$stem"
+                    continue
+                fi
+
+                printf "  ${YELLOW}%-40s${RESET} ${GREEN}->${RESET} %d missing sizes\n" "$stem" "$missing"
+
+                if [ "$HAS_PIL" = "1" ]; then
+                    python3 - "$root" "$stem" "$SIZES" <<'PY'
+import sys, os
+from PIL import Image
+root, stem, sizes = sys.argv[1], sys.argv[2], [int(x) for x in sys.argv[3].split()]
+roots = [root, os.path.expanduser("~/.local/share/icons/hicolor")]
+src = None
+best = 0
+for r in roots:
+    for s in sizes:
+        p = os.path.join(r, f"{s}x{s}", "apps", stem + ".png")
+        if os.path.exists(p) and os.path.getsize(p) > best:
+            best, src = os.path.getsize(p), p
+if not src:
+    sys.exit(0)
+im = Image.open(src).convert("RGBA")
+w, h = im.size
+if w != h:
+    side = max(w, h)
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.paste(im, ((side - w) // 2, (side - h) // 2))
+    im = canvas
+for s in sizes:
+    out = os.path.join(root, f"{s}x{s}", "apps", stem + ".png")
+    if not os.access(os.path.dirname(out), os.W_OK):
+        out = os.path.join(roots[1], f"{s}x{s}", "apps", stem + ".png")
+    if os.path.exists(out):
+        continue
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    im.resize((s, s), Image.LANCZOS).save(out)
+PY
+                    normalised=$((normalised + 1))
+                else
+                    for s in $SIZES; do
+                        dest=$(icon_dest "$root" "$s" "$stem")
+                        [ -f "$dest" ] || { mkdir -p "$(dirname "$dest")"; cp "$png" "$dest"; }
+                    done
+                    normalised=$((normalised + 1))
+                fi
+                stage_set "$stem"
+            done
+        done
+    done
+
+    for pm in "$ICONS_PIXMAPS"/*.png; do
+        [ -f "$pm" ] || continue
+        stage_set "$(basename "$pm" .png)"
+    done
+fi
+
+if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
+    echo
+    echo "${CYAN}${BOLD}Steam library pass${RESET}"
+
+    STEAM="$HOME/.local/share/Steam"
+    [ -d "$STEAM/steamapps" ] || STEAM="$HOME/.steam/steam"
+
+    if [ -d "$STEAM/steamapps" ]; then
+        USER_APPS="$HOME/.local/share/applications"
+        USER_ICONS="$HOME/.local/share/icons/hicolor"
+        mkdir -p "$USER_APPS"
+        for s in $SIZES; do mkdir -p "$USER_ICONS/${s}x${s}/apps"; done
+
+        for acf in "$STEAM"/steamapps/appmanifest_*.acf; do
+            [ -f "$acf" ] || continue
+            appid=$(sed -n 's/.*"appid"[[:space:]]*"\([0-9]*\)".*/\1/p' "$acf" | head -1)
+            gname=$(sed -n 's/.*"name"[[:space:]]*"\([^"]*\)".*/\1/p' "$acf" | head -1)
+            [ -z "$appid" ] || [ -z "$gname" ] && continue
+
+            case "$gname" in
+                *"Steam Linux Runtime"*|"Proton "*|"Steamworks Common"*) continue ;;
+            esac
+
+            icon="steam_icon_$appid"
+            cdir="$STEAM/appcache/librarycache/$appid"
+
+            src=""
+            for f in logo.png library_600x900.jpg header.jpg library_hero.jpg; do
+                if [ -f "$cdir/$f" ] && [ "$(stat -c%s "$cdir/$f")" -gt 2000 ]; then
+                    src="$cdir/$f"
+                    break
+                fi
+            done
+
+            if [ -n "$src" ]; then
+                if [ "$HAS_PIL" = "1" ]; then
+                    python3 - "$src" "$USER_ICONS" "$icon" "$SIZES" <<'PY'
+import sys, os
+from PIL import Image
+src, icons, icon, sizes = sys.argv[1], sys.argv[2], sys.argv[3], [int(x) for x in sys.argv[4].split()]
+im = Image.open(src).convert("RGBA")
+w, h = im.size
+if w != h:
+    side = max(w, h)
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.paste(im, ((side - w) // 2, (side - h) // 2))
+    im = canvas
+for s in sizes:
+    out = os.path.join(icons, f"{s}x{s}", "apps", icon + ".png")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    im.resize((s, s), Image.LANCZOS).save(out)
+PY
+                else
+                    for s in $SIZES; do
+                        dest="$USER_ICONS/${s}x${s}/apps/$icon.png"
+                        mkdir -p "$(dirname "$dest")"
+                        cp "$src" "$dest"
+                    done
+                fi
+                stage_set "$icon"
+                printf "  ${GREEN}%-42s${RESET} ${BLUE}%s${RESET} icon: %s\n" "$gname" "$appid" "$(basename "$src")"
+            else
+                printf "  ${YELLOW}%-42s${RESET} ${BLUE}%s${RESET} no cached art\n" "$gname" "$appid"
             fi
 
-            icon_name=$(basename "$svg" .svg)
-            dest="$dir/${icon_name}.png"
+            desktop="$USER_APPS/${gname}.desktop"
+            if [ ! -f "$desktop" ]; then
+                cat > "$desktop" << ENTRY
+[Desktop Entry]
+Type=Application
+Name=$gname
+Comment=Play this game on Steam
+Exec=chard_steam steam://rungameid/$appid
+Icon=$icon
+Terminal=false
+Categories=Game;
+StartupWMClass=steam
+ENTRY
+                steam_done=$((steam_done + 1))
+                printf "  ${MAGENTA}created shortcut:${RESET} ${BOLD}%s${RESET}\n" "$gname"
+            fi
+        done
+    else
+        echo "  ${YELLOW}No Steam installation found - skipping.${RESET}"
+    fi
+fi
 
-            [ -f "$dest" ] && { skipped=$((skipped + 1)); continue; }
-
-            printf "  ${YELLOW}%-40s${RESET} ${GREEN}->${RESET} ${RED}$size x $size${RESET}\n" \
-                "$(basename "$dir")/$(basename "$svg")"
-
-            convert_svg "$svg" "$dest" "$size"
-
-            echo "$svg" >> "$PROCESSED_FILE"
-
-        done < <(find "$dir" -maxdepth 1 -name "*.svg" -print0 2>/dev/null)
-    done
-done
-
-echo
-echo "${CYAN}Processing pixmap icons:${RESET}"
-while IFS= read -r -d '' svg; do
-    icon_name=$(basename "$svg" .svg)
-    dest="$ICONS_PIXMAPS/${icon_name}.png"
-    [ -f "$dest" ] && { skipped=$((skipped + 1)); continue; }
-    printf "  ${YELLOW}%-40s${RESET} -> pixmaps (128px)\n${RESET}" "$icon_name"
-    convert_svg "$svg" "$dest" 128
-done < <(find "$ICONS_PIXMAPS" -maxdepth 1 -name "*.svg" -print0 2>/dev/null)
+if [ "$HAS_PIL" = "1" ]; then
+    python3 - "$STAGE/chard-app-default" "$ICONS_PIXMAPS" <<'PY'
+import sys, os
+from PIL import Image, ImageDraw
+out, pixmaps = sys.argv[1], sys.argv[2]
+os.makedirs(out, exist_ok=True)
+for s in (16, 24, 32, 48, 64, 96, 128, 256):
+    im = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    pad = max(1, s // 8)
+    d.rounded_rectangle([pad, pad, s - pad, s - pad], radius=max(1, s // 5),
+                        fill=(28, 54, 82, 255))
+    d.rounded_rectangle([pad + s // 6, pad + s // 6, s - pad - s // 6, s - pad - s // 6],
+                        radius=max(1, s // 8), fill=(233, 244, 255, 220))
+    im.save(os.path.join(out, f"{s}.png"))
+try:
+    os.makedirs(pixmaps, exist_ok=True)
+    import shutil
+    shutil.copyfile(os.path.join(out, "256.png"), os.path.join(pixmaps, "chard-app-default.png"))
+except Exception:
+    pass
+PY
+fi
 
 echo
 echo "${RESET}${GREEN}Converted:           ${BOLD}${GREEN}$converted${RESET}"
 echo "${MAGENTA}Already existed:     ${BOLD}${MAGENTA}$skipped${RESET}"
+echo "${BLUE}Normalised:          ${BOLD}${BLUE}$normalised${RESET}"
+echo "${GREEN}Steam shortcuts:     ${BOLD}${GREEN}$steam_done${RESET}"
 echo "${RED}Failed:              ${BOLD}${RED}$failed${RESET}"
+echo
+echo "${CYAN}Staged icons: ${BOLD}$STAGE${RESET}"
+echo "${YELLOW}Now run in the ChromeOS shell: ${BOLD}chard_shortcut${RESET}"
 echo
