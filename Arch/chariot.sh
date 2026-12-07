@@ -1842,8 +1842,11 @@ run_checkpoint 170 "svg conversion" checkpoint_170
 
 checkpoint_171() {
     retry_pacman "sudo pacman -S --noconfirm libva-utils"
+    retry_pacman "sudo pacman -S --noconfirm socat"
+    retry_pacman "sudo pacman -S --noconfirm xmlto"
+    retry_pacman "sudo pacman -S --noconfirm gobject-introspection"
 }
-run_checkpoint 171 "VAInfo" checkpoint_171
+run_checkpoint 171 "VAInfo and tools" checkpoint_171
 
 checkpoint_172() {
     retry_pacman "sudo pacman -S --noconfirm nautilus" 
