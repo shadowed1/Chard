@@ -14,9 +14,9 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 DEFAULT_CHARD_ROOT="/usr/local/chard"
-LOG_FILE="/tmp/chard_shortcut_daemon.log"
-PID_FILE="/tmp/chard_shortcut_daemon.pid"
-STATE_FILE="/tmp/chard_shortcut_daemon.state"
+LOG_FILE="$CHARD_ROOT/tmp/chard_shortcut_daemon.log"
+PID_FILE="$CHARD_ROOT/tmp/chard_shortcut_daemon.pid"
+STATE_FILE="$CHARD_ROOT/tmp/chard_shortcut_daemon.state"
 POLL_INTERVAL=20
 
 log() {
@@ -144,7 +144,7 @@ case "$CMD" in
         nohup "$0" _run >> "$LOG_FILE" 2>&1 &
         echo
         echo "${CYAN}[Chard Shortcut daemon] started (PID $!) ${RESET}"
-        echo "${YELLOW}log: ${BOLD}$LOG_FILE${RESET}"
+        echo "${CYAN}${DIM}log: $LOG_FILE${RESET}"
         ;;
 
     stop)
