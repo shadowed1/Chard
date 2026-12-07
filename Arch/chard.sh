@@ -248,6 +248,7 @@ cleanup_chroot() {
     sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
     sleep 0.05
     sudo setfacl -Rb /run/chrome 2>/dev/null
+	echo "${BLUE}Disabling Game Mode: ${DIM}"
 	dbus-send --system --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:0 >/dev/null 2>&1
 	if [[ -n "$CHARD_SESSION_LIST" ]]; then
 		sudo kill -9 $CHARD_SESSION_LIST 2>/dev/null
@@ -680,7 +681,7 @@ case "$cmd" in
             $CHARD_ROOT/bin/chard_mount 2>/dev/null
 			$CHARD_ROOT/bin/chard_mtp_mount 2>/dev/null
 			# Thanks to i-am-days for finding this. Run:
-		    echo "${GREEN}Enabling Game Mode:"
+		    echo "${GREEN}Enabling Game Mode: ${DIM}"
 		    dbus-send --system --print-reply --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:1 2>/dev/null
 		    echo "${RESET}"
 			sudo chmod 666 /dev/hidraw* 2>/dev/null
