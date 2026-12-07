@@ -13,6 +13,7 @@ BLUE=$'\033[34m'
 MAGENTA=$'\033[35m'
 CYAN=$'\033[36m'
 BOLD=$'\033[1m'
+DIM=$'\033[2m'
 RESET=$'\033[0m'
 
 if [[ "${CHARD_TRACE:-1}" == 1 ]]; then
