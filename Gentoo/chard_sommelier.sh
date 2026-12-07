@@ -294,7 +294,7 @@ WINDOWED_ACCELERATORS="${WINDOWED_ACCELERATORS}<Alt><Shift>l,"                  
 ###########################################################################################################################################################################
 
 # <<< CHARD_GPU_DMABUF_DETECT >>>
-GPU_ID="$(cat /sys/class/drm/renderD128/device/device 2>/dev/null)"
+GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
 
 case "$GPU_ID" in
     # MTL
@@ -307,7 +307,6 @@ case "$GPU_ID" in
         CHARD_NO_DMABUF=0
         ;;
 esac
-export CHARD_NO_DMABUF
 
 # <<< END CHARD_GPU_DMABUF_DETECT >>>
 
