@@ -31,6 +31,7 @@ mtp_DEVICES=$(ls -d /media/fuse/fusebox/mtp.* 2>/dev/null)
 if [ -z "$mtp_DEVICES" ]; then
     echo
     echo "${YELLOW}No MTP devices detected.${RESET}"
+    echo
     exit 0
 fi
 
