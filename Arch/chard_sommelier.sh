@@ -41,7 +41,10 @@ SOMMELIER_DRM_DEVICE="/dev/dri/renderD128"
 GPU_ID="$(cat /sys/class/drm/${SOMMELIER_DRM_DEVICE#/dev/dri}/device/device 2>/dev/null)"
 
 case "$GPU_ID" in
-    0x7d[0-9a-fA-F][0-9a-fA-F]|0x7e[0-9a-fA-F][0-9a-fA-F])
+    # MTL
+    0x7d40|0x7d60|0x7d45|0x7d55|0x7dd5|\
+    # ARL
+    0x7d41|0x7d51|0x7d67|0x7dd1|0xb640)
         CHARD_NO_DMABUF=1
         ;;
     *)
