@@ -560,6 +560,7 @@ export ACLOCAL_PATH="$CHARD_ROOT/usr/share/aclocal${ACLOCAL_PATH:+:$ACLOCAL_PATH
 export M4PATH="$CHARD_ROOT/usr/share/m4${M4PATH:+:$M4PATH}"
 export MANPATH="$CHARD_ROOT/usr/share/man:$CHARD_ROOT/usr/local/share/man${MANPATH:+:$MANPATH}"
 export XDG_DATA_DIRS="$CHARD_ROOT/usr/share:$CHARD_ROOT/usr/local/share:/usr/share/flatpak/exports/share:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share:$XDG_DATA_DIRS"
+
 export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/chrome/bus
 
 
