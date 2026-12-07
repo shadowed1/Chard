@@ -1659,9 +1659,10 @@ run_checkpoint 154 "chard_wrappers" checkpoint_154
 checkpoint_155() {
     retry_emerge "sudo -E emerge dev-libs/nss"
     retry_emerge "sudo -E emerge net-print/cups"
+    retry_emerge "sudo -E emerge sys-fs/inotify-tools"
     
 }
-run_checkpoint 155 "nss and cups" checkpoint_155
+run_checkpoint 155 "nss, cups, and inotifywait" checkpoint_155
 
 checkpoint_156() {
 # working - thanks for days for helping finish this
