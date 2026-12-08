@@ -93,16 +93,14 @@ PATHS_TO_ADD=(
     "$ROOT/usr/local/bwrap-0.11/bin"
     "$ROOT/usr/local/bubblepatch/bin"
     "$ROOT/usr/local/flatpak-1.16.3/bin"
-    "$ROOT/usr/bin"
-    "$ROOT/usr/sbin"
-    "$ROOT/bin"
-    "$ROOT/sbin"
-    "$ROOT/usr/local/bin"
     "$ROOT/usr/local/sbin"
+    "$ROOT/usr/local/bin"
+    "$ROOT/usr/bin"
     "$HOME/.local/bin"
     "$HOME/.cargo/bin"
     "${OPT_BINS[@]}"
     "$ROOT/usr/local/google/cros-containers/bin"
+)
     
 )
 
