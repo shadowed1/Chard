@@ -324,17 +324,18 @@ EOF
 sudo chmod +x /bin/chard_steam
 
 mkdir -p ~/.local/share/applications
-tee ~/.local/share/applications/steam-chard.desktop >/dev/null <<'EOF'
-[Desktop Entry]
-Name=Steam (Chard)
-Comment=Wrapper to allow Steam to run on ChromeOS
-Exec=chard_steam
-Icon=steam
-Type=Application
-Categories=Game;
-Terminal=false
-StartupNotify=true
-EOF
+
+#tee ~/.local/share/applications/steam-chard.desktop >/dev/null <<'EOF'
+#[Desktop Entry]
+#Name=Steam (Chard)
+#Comment=Wrapper to allow Steam to run on ChromeOS
+#Exec=chard_steam
+#Icon=steam
+#Type=Application
+#Categories=Game;
+#Terminal=false
+#StartupNotify=true
+#EOF
 
 sudo tee "/bin/chard_xfce4" >/dev/null <<'EOF'
 #!/bin/bash
