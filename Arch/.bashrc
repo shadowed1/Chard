@@ -120,7 +120,7 @@ LIBS_TO_ADD=(
 
 unique_join() {
     local seen=()
-    local result=()F
+    local result=()
     local p part
     for arg in "$@"; do
         while IFS= read -r -d ':' part || [[ -n "$part" ]]; do
