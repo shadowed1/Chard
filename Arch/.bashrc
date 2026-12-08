@@ -317,6 +317,9 @@ if [ -d "$REQUIRED_DIR" ]; then
     fi
 fi
 
+# Fix me later
+export LIBDECOR_PLUGIN_DIR=/nonexistent
+
 alias winegui='safe_wine'
 # KSP
 alias ksp='LC_ALL=C ./KSP_x86_64'
