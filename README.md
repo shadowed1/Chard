@@ -30,14 +30,15 @@ https://www.chromium.org/chromium-os/developer-library/guides/device/developer-m
    `Option 1` is Arch   - Supports Steam, Heroic, Flatpak, and is the recommended option for most users. <br>
    `Option 2` is Gentoo - Tailored for ChromeOS development. Run binaries + toolchain in ChromeOS. <br>
   
-3.)   For ChromeOS, please use VT-2 to proceed. `CTRL-ALT-REFRESH` enters VT-2. `CTRL-ALT-BACK` returns to ChromeOS.
-- To login, type `chronos` and run these three commands on their own:
+3.)   For ChromeOS, open crosh (ctrl-alt-t if Chrome is selected), type `shell --isolated` and copy paste/run:
 ```
 cd
 sudo mv Chard_Installer /usr/local
 sudo bash /usr/local/Chard_Installer
 ```
-<br>
+*If below ChromeOS 143 please use VT-2 to proceed. `CTRL-ALT-REFRESH` enters VT-2. `CTRL-ALT-BACK` returns to ChromeOS.*
+*To login, type `chronos` and run the three commands above.*
+
 
 4. Follow the instruction on screen. `CTRL-ALT-BACK` returns back to ChromeOS. Sleep is recommended to be disabled while installing. <br>
 
