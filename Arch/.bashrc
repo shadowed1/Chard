@@ -101,8 +101,6 @@ PATHS_TO_ADD=(
     "${OPT_BINS[@]}"
     "$ROOT/usr/local/google/cros-containers/bin"
 )
-    
-)
 
 LIBS_TO_ADD=(
 	"$ROOT/usr/local/lib/mali-native"
