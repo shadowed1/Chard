@@ -306,12 +306,6 @@ sudo setfacl -Rm u:$USER:rwx $XDG_RUNTIME_DIR 2>/dev/null
 sudo setfacl -Rm u:root:rwx $XDG_RUNTIME_DIR 2>/dev/null
 
 STEAM_ARGS=()
-
-GPU_ID="$(cat /sys/class/drm/renderD128/device/device 2>/dev/null)"
-if [[ "$GPU_ID" =~ ^(0x7d40|0x7d45|0x7d55|0x7d60|0x7dd5|0x7dc0|0x7dc5)$ ]]; then
-    STEAM_ARGS+=(-cef-disable-gpu)
-fi
-
 if ! pgrep -x steam >/dev/null && ! pgrep -x steamwebhelper >/dev/null; then
     rm -rf "$XDG_RUNTIME_DIR_ORIG"/steam* "$XDG_RUNTIME_DIR_ORIG"/SteamPipe* 2>/dev/null
     STEAM_ARGS+=(-forcesteamupdate)
