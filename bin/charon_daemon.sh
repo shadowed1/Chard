@@ -1,7 +1,8 @@
 #!/bin/bash
 # shadowed1
-# Runs in ChromeOS shell!
- 
+# Charon daemon 1.1
+# Tridirectional command bridge: Chard <-> ChromeOS <->  Crostini
+
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -11,6 +12,8 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 DIM=$'\033[2m'
 RESET=$'\033[0m'
+
+NOW=$(date +"%Y-%m-%d_%H-%M-%S")
 
 echo ""
 echo "${DIM}${RED}"          
@@ -36,58 +39,161 @@ echo "            ▓███████████████████�
 echo "${RESET}${RED}"
 echo "                                      CHARON"
 echo "${RESET}"
+echo "${MAGENTA}"
+echo "To enable charon inside Crostini for tridirectional communication"
+echo "(Chard <-> ChromeOS <-> Crostini): open Terminal, share your Downloads"
+echo "folder to Linux, then run:"
+echo "${BOLD}"
+echo "sudo wget -O /usr/local/bin/charon_daemon https://raw.githubusercontent.com/shadowed1/Chard/main/bin/charon_daemon.sh"
+echo "sudo chmod +x /usr/local/bin/charon_daemon"
+echo "charon_daemon"
+echo "${RESET}"
 
-BASHRC_PATH=""
-if [[ -f "/home/chronos/user/.bashrc" ]]; then
-    BASHRC_PATH="/home/chronos/user/.bashrc"
-else
-    CURRENT_USER=$(whoami 2>/dev/null || echo "")
-    if [[ -n "$CURRENT_USER" && -f "/home/$CURRENT_USER/.bashrc" ]]; then
-        BASHRC_PATH="/home/$CURRENT_USER/.bashrc"
+echo "${CYAN}Return back to Chard to use charon to send and recieve commands. ${RESET}"
+
+MODE="auto"
+SHARED_DIR=""
+CHARON_DIR_OVERRIDE=""
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --mode)  MODE="${2:-auto}"; shift 2 ;;
+        --dir)   CHARON_DIR_OVERRIDE="$2"; shift 2 ;;
+        --spool) FORCE_TRANSPORT=spool; shift ;;
+        --fifo)  FORCE_TRANSPORT=fifo; shift ;;
+        --transport) FORCE_TRANSPORT="${2:-auto}"; shift 2 ;;
+        --help|-h)
+            echo "usage: charon_daemon [--mode host|crostini|auto] [--dir PATH] [--spool]"
+            exit 0 ;;
+        *) shift ;;
+    esac
+done
+
+find_shared_downloads() {
+    for p in \
+        /mnt/chromeos/MyFiles/Downloads \
+        /mnt/shared/MyFiles/Downloads \
+        /mnt/chromeos/MyFiles/Download \
+        /mnt/shared/MyFiles/Download \
+        /mnt/chromeos/Download ; do
+        if [[ -d "$p" ]]; then
+            SHARED_DIR="$p"
+            return 0
+        fi
+    done
+    return 1
+}
+
+is_crostini() {
+    if [[ -f /etc/cros_container_type ]] && grep -q "tux" /etc/cros_container_type 2>/dev/null; then
+        return 0
+    fi
+    find_shared_downloads && return 0
+    return 1
+}
+
+in_chard() {
+    [[ -f "/.chardrc" || -f "/.chard_home" || -f "/.chard.env" ]]
+}
+
+if [[ "$MODE" == "auto" ]]; then
+    if in_chard; then
+        echo "${RED}[charon_daemon] You are inside Chard.${RESET}"
+        echo "${YELLOW}charon_daemon belongs on the ChromeOS host (or inside Crostini),${RESET}"
+        echo "${YELLOW}not inside the chroot. Run it from the ChromeOS shell or from Termina.${RESET}"
+        exit 1
+    fi
+    if is_crostini; then
+        MODE="crostini"
+    else
+        MODE="host"
     fi
 fi
 
-if [[ -z "$BASHRC_PATH" ]]; then
-    echo "${RED}[charon_daemon] Error: No .bashrc found to discover chard config${RESET}" >&2
-    sleep 5
-    exit 1
-fi
+find_shared_downloads || SHARED_DIR=""
 
-CHARDRC_PATH=$(sed -n '/# <<< CHARD ENV MARKER <<</,/# <<< END CHARD ENV MARKER <<< /p' "$BASHRC_PATH" 2>/dev/null | grep 'source' | sed 's/.*source[[:space:]]*"\([^"]*\)".*/\1/' | head -1)
+CHARD_ROOT=""
+CHARD_HOME=""
+CHARD_USER=""
 
-if [[ -z "$CHARDRC_PATH" ]]; then
-    echo "${RED}[charon_daemon] Warning: No source command found inside CHARD ENV MARKER in $BASHRC_PATH${RESET}" >&2
-    echo "Expected: source \"<path-to-chardrc>\" inside CHARD ENV MARKER block" >&2
-    exit 1
-fi
+if [[ "$MODE" == "host" ]]; then
+    BASHRC_PATH=""
+    if [[ -f "/home/chronos/user/.bashrc" ]]; then
+        BASHRC_PATH="/home/chronos/user/.bashrc"
+    else
+        CURRENT_USER=$(whoami 2>/dev/null || echo "")
+        if [[ -n "$CURRENT_USER" && -f "/home/$CURRENT_USER/.bashrc" ]]; then
+            BASHRC_PATH="/home/$CURRENT_USER/.bashrc"
+        fi
+    fi
 
-if [[ -f "$CHARDRC_PATH" ]]; then
-    CHARD_CONFIG=$(sed -n '/# <<< CHARD_ROOT_MARKER >>>/,/# <<< END_CHARD_ROOT_MARKER >>>/p' "$CHARDRC_PATH")
-    CHARD_ROOT=$(printf '%s\n' "$CHARD_CONFIG" | sed -n 's/^[[:space:]]*CHARD_ROOT="[[:space:]]*\([^"]*\)"[[:space:]]*$/\1/p' | head -1)
-    CHARD_HOME=$(printf '%s\n' "$CHARD_CONFIG" | sed -n 's/^[[:space:]]*CHARD_HOME="[[:space:]]*\([^"]*\)"[[:space:]]*$/\1/p' | head -1)
-    CHARD_USER=$(printf '%s\n' "$CHARD_CONFIG" | sed -n 's/^[[:space:]]*CHARD_USER="[[:space:]]*\([^"]*\)"[[:space:]]*$/\1/p' | head -1)
-
-    if [[ -z "$CHARD_ROOT" ]]; then
-        echo "${RED}[charon_daemon] Error: CHARD_ROOT not found in $CHARDRC_PATH${RESET}" >&2
+    if [[ -z "$BASHRC_PATH" ]]; then
+        echo "${RED}[charon_daemon] Error: No .bashrc found to discover chard config${RESET}" >&2
         sleep 5
         exit 1
     fi
+
+    CHARDRC_PATH=$(sed -n '/# <<< CHARD ENV MARKER <<</,/# <<< END CHARD ENV MARKER <<< /p' "$BASHRC_PATH" 2>/dev/null | grep 'source' | sed 's/.*source[[:space:]]*"\([^"]*\)".*/\1/' | head -1)
+
+    if [[ -z "$CHARDRC_PATH" ]]; then
+        echo "${RED}[charon_daemon] Warning: No source command found inside CHARD ENV MARKER in $BASHRC_PATH${RESET}" >&2
+        echo "Expected: source \"<path-to-chardrc>\" inside CHARD ENV MARKER block" >&2
+        exit 1
+    fi
+
+    if [[ -f "$CHARDRC_PATH" ]]; then
+        CHARD_CONFIG=$(sed -n '/# <<< CHARD_ROOT_MARKER >>>/,/# <<< END_CHARD_ROOT_MARKER >>>/p' "$CHARDRC_PATH")
+        CHARD_ROOT=$(printf '%s\n' "$CHARD_CONFIG" | sed -n 's/^[[:space:]]*CHARD_ROOT="[[:space:]]*\([^"]*\)"[[:space:]]*$/\1/p' | head -1)
+        CHARD_HOME=$(printf '%s\n' "$CHARD_CONFIG" | sed -n 's/^[[:space:]]*CHARD_HOME="[[:space:]]*\([^"]*\)"[[:space:]]*$/\1/p' | head -1)
+        CHARD_USER=$(printf '%s\n' "$CHARD_CONFIG" | sed -n 's/^[[:space:]]*CHARD_USER="[[:space:]]*\([^"]*\)"[[:space:]]*$/\1/p' | head -1)
+
+        if [[ -z "$CHARD_ROOT" ]]; then
+            echo "${RED}[charon_daemon] Error: CHARD_ROOT not found in $CHARDRC_PATH${RESET}" >&2
+            sleep 5
+            exit 1
+        fi
+    else
+        echo "${RED}[charon_daemon] Error: $CHARDRC_PATH not found${RESET}" >&2
+        sleep 5
+        exit 1
+    fi
+
+    [[ -z "$CHARD_HOME" ]] && CHARD_HOME="home/chronos"
+    [[ -z "$CHARD_USER" ]] && CHARD_USER="chronos"
+
+    CHARON_DIR="${CHARD_ROOT}/${CHARD_HOME}/.charon"
 else
-    echo "${RED}[charon_daemon] Error: $CHARDRC_PATH not found${RESET}" >&2
-    sleep 5
-    exit 1
+    if [[ -z "$SHARED_DIR" && -z "$CHARON_DIR_OVERRIDE" ]]; then
+        echo "${RED}[charon_daemon] Error: No shared Downloads folder found.${RESET}" >&2
+        echo "${YELLOW}In ChromeOS: Files app -> Downloads -> 'Share with Linux'.${RESET}" >&2
+        echo "${YELLOW}Expected one of: /mnt/chromeos/MyFiles/Downloads  /mnt/shared/MyFiles/Downloads${RESET}" >&2
+        sleep 5
+        exit 1
+    fi
+   
+CHARON_DIR="${SHARED_DIR}/.charon"
+
 fi
 
-CHARON_DIR="${CHARD_ROOT}/${CHARD_HOME}/charon"
+if [[ -n "$CHARON_DIR_OVERRIDE" ]]; then CHARON_DIR="$CHARON_DIR_OVERRIDE"; fi
+
 CMD_FIFO="${CHARON_DIR}/charon.fifo"
 LOCK_FILE="${CHARON_DIR}/.charon.lock"
 AUTH_FILE="${CHARON_DIR}/.charon.auth"
+HEARTBEAT_FILE="${CHARON_DIR}/.charon.alive"
+CHANNEL_FILE="${CHARON_DIR}/.charon.channel"
+TRANSPORT_FILE="${CHARON_DIR}/.charon.transport"
+SPOOL_IN="${CHARON_DIR}/inbox"
+SPOOL_OUT="${CHARON_DIR}/outbox"
 
-mkdir -p "$CHARON_DIR"
+mkdir -p "$CHARON_DIR" 2>/dev/null || {
+    echo "${RED}[charon_daemon] Error: cannot create $CHARON_DIR${RESET}" >&2
+    exit 1
+}
 
 exec 200>"$LOCK_FILE" || exit 1
 flock -n 200 || {
-    echo "${YELLOW}[charon_daemon] Already running${RESET}"
+    echo "${YELLOW}[charon_daemon] A daemon is already using ${CHARON_DIR}${RESET}"
     exit 1
 }
 
@@ -95,15 +201,46 @@ if [[ ! -f "$AUTH_FILE" ]]; then
     head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 43 > "$AUTH_FILE"
     chmod 400 "$AUTH_FILE"
     chown -R chronos:chronos "$CHARON_DIR" 2>/dev/null || true
-    echo "${GREEN}${NOW}[charon_daemon] Generated new authentication token ${RESET}"
+    echo "${GREEN}${NOW}[charon_daemon] Generated new authentication token${RESET}"
 fi
 
 AUTH_TOKEN=$(cat "$AUTH_FILE")
 
-rm -f "$CMD_FIFO" 2>/dev/null
-mkfifo "$CMD_FIFO"
+if [[ "${FORCE_TRANSPORT:-auto}" == "spool" ]]; then
+    SPOOL_MODE=1
+elif [[ -p "$CMD_FIFO" ]]; then
+    SPOOL_MODE=0
+elif mkfifo "$CMD_FIFO" 2>/dev/null; then
+    chmod 600 "$CMD_FIFO"
+    SPOOL_MODE=0
+else
+    SPOOL_MODE=1
+fi
+
+if [[ "$SPOOL_MODE" == "1" ]]; then
+    mkdir -p "$SPOOL_IN" "$SPOOL_OUT" 2>/dev/null
+    echo "${YELLOW}[charon_daemon] FIFO not supported on this mount (${CMD_FIFO})${RESET}"
+    echo "${YELLOW}[charon_daemon] Using the file-spool queue: ${BOLD}${SPOOL_IN}${RESET} -> ${BOLD}${SPOOL_OUT}${RESET}"
+    echo "${DIM}Probe the share with:  grep /mnt /proc/self/mountinfo ; mkfifo ${CMD_FIFO}${RESET}"
+else
+    chmod 600 "$CMD_FIFO" 2>/dev/null || true
+fi
 chown -R chronos:chronos "$CHARON_DIR" 2>/dev/null || true
-chmod 600 "$CMD_FIFO"
+
+echo "${MODE}" > "$CHANNEL_FILE"
+if [[ "${SPOOL_MODE:-0}" == "1" ]]; then echo "spool" > "$TRANSPORT_FILE"; else echo "fifo" > "$TRANSPORT_FILE"; fi
+printf '%s %s\n' "$$" "$(date +%s)" > "$HEARTBEAT_FILE"
+
+resolve_reply() {
+    local r="$1"
+    if [[ "$r" != /* ]]; then
+        echo "${CHARON_DIR}/${r}"
+    elif [[ "$MODE" == "host" && -n "$CHARD_ROOT" && "${r#$CHARD_ROOT}" == "$r" ]]; then
+        echo "${CHARD_ROOT}${r}"
+    else
+        echo "$r"
+    fi
+}
 
 execute_command() {
     local token="$1"
@@ -111,6 +248,7 @@ execute_command() {
     local tty_dev="$3"
     local cmd="$4"
     local now=$(date +"%Y-%m-%d_%H-%M-%S ")
+
     if [[ "$token" != "$AUTH_TOKEN" ]]; then
         echo "${RED}[charon_daemon] Authentication failed ${RESET}" >&2
         {
@@ -120,41 +258,65 @@ execute_command() {
         return
     fi
 
-    local host_reply_fifo="${CHARD_ROOT}${reply_fifo}"
-
-    local reply_dir
-    reply_dir="$(dirname "$host_reply_fifo")"
+    reply_fifo="$(resolve_reply "$reply_fifo")"
+    reply_dir="$(dirname "$reply_fifo")"
     mkdir -p "$reply_dir" 2>/dev/null || true
-
-    if [[ ! -p "$host_reply_fifo" ]]; then
-        mkfifo "$host_reply_fifo" 2>/dev/null || true
+    if [[ "${SPOOL_MODE:-0}" == "1" ]]; then
+        mkdir -p "$SPOOL_OUT" 2>/dev/null || true
+    elif [[ ! -p "$reply_fifo" ]]; then
+        mkfifo "$reply_fifo" 2>/dev/null || true
     fi
 
-    echo "${MAGENTA}${now}[charon_daemon]: ${RESET}${CYAN} $cmd ${RESET}" >&2
+    echo "${MAGENTA}${now}[charon_daemon:${MODE}]: ${RESET}${CYAN} $cmd ${RESET}" >&2
+
+    local result=""
+    local exit_code=0
 
     {
-        if [[ -n "$tty_dev" && -c "$tty_dev" && -t 0 ]]; then
-            if result=$(/bin/bash -c "$cmd" <"$tty_dev" 2>&1); then
-                exit_code=0
-            else
-                exit_code=$?
-            fi
+        if [[ -n "$tty_dev" && -c "$tty_dev" ]]; then
+            result=$(/bin/bash -c "$cmd" <"$tty_dev" 2>&1)
         else
-            if result=$(/bin/bash -c "$cmd" 2>&1); then
-                exit_code=0
-            else
-                exit_code=$?
-            fi
+            result=$(/bin/bash -c "$cmd" 2>&1)
         fi
+        exit_code=$?
         echo "$result"
         echo "__CHARD_EXIT__:$exit_code"
-    } >"$host_reply_fifo" 2>/dev/null
+    } >"$reply_fifo" 2>/dev/null
+}
+
+read_request() {
+    if [[ "${SPOOL_MODE:-0}" == "0" ]]; then
+        IFS= read -r line <&3 || return 1
+        return 0
+    fi
+
+    while :; do
+        f=""
+        for cand in "$SPOOL_IN"/req.*; do
+            if [[ -f "$cand" ]]; then f="$cand"; break; fi
+        done
+        if [[ -n "$f" ]]; then
+            IFS= read -r line < "$f"
+            rm -f "$f"
+            [[ -n "$line" ]] && return 0
+            continue
+        fi
+        now=$(date +%s)
+        for stale in "$SPOOL_OUT"/res.* "$SPOOL_IN"/req.*; do
+            if [[ -f "$stale" ]]; then
+                age=$(( now - $(stat -c %Y "$stale" 2>/dev/null || echo "$now") ))
+                [[ $age -gt 300 ]] && rm -f "$stale"
+            fi
+        done
+        sleep 0.25
+    done
 }
 
 cleanup() {
     jobs -p | xargs -r kill 2>/dev/null
     wait 2>/dev/null
     rm -f "$CMD_FIFO" 2>/dev/null
+    rm -f "$HEARTBEAT_FILE" 2>/dev/null
     rm -f "$LOCK_FILE" 2>/dev/null
     echo "${RED}${NOW}[charon_daemon] Stopped${RESET}"
 }
@@ -162,17 +324,39 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 0' SIGINT SIGTERM
 
+heartbeat() {
+    while :; do
+        printf '%s %s\n' "$$" "$(date +%s)" > "$HEARTBEAT_FILE"
+        sleep 5
+    done
+}
+
+heartbeat &
+
 echo
-echo "${GREEN}[charon_daemon] Listening on $CMD_FIFO${RESET}"
-echo "${GREEN}[charon_daemon] CHARD_ROOT=${BOLD}$CHARD_ROOT${RESET}${RED}  CHARD_HOME=${BOLD}$CHARD_HOME${RESET}${YELLOW}  CHARD_USER=${BOLD}$CHARD_USER${RESET}"
+echo "${GREEN}[charon_daemon] Mode: ${BOLD}${MODE}${RESET}"
+if [[ "$MODE" == "host" ]]; then
+    echo "${GREEN}[charon_daemon] CHARD_ROOT=${BOLD}$CHARD_ROOT${RESET}${RED}  CHARD_HOME=${BOLD}$CHARD_HOME${RESET}${YELLOW}  CHARD_USER=${BOLD}$CHARD_USER${RESET}"
+else
+    echo "${GREEN}[charon_daemon] Shared Downloads=${BOLD}$SHARED_DIR${RESET}${RED}  VM user=${BOLD}$(whoami)${RESET}"
+fi
+
+if [[ "$SPOOL_MODE" == "1" ]]; then
+    echo "${GREEN}[charon_daemon] Listening on ${BOLD}$SPOOL_IN${RESET}"
+else
+    echo "${GREEN}[charon_daemon] Listening on ${BOLD}$CMD_FIFO${RESET}"
+fi
 echo "${GREEN}[charon_daemon] Authentication enabled - Ctrl-C to exit.${RESET}"
 echo
 
-exec 3<>"$CMD_FIFO"
+if [[ "${SPOOL_MODE:-0}" == "0" ]]; then
+    exec 3<>"$CMD_FIFO"
+fi
 
-while IFS= read -r line <&3 || [[ -n "$line" ]]; do
+while read_request; do
     line="${line//$'\r'/}"
     [[ -z "$line" ]] && continue
+
     req_token="${line%%|*}"
     rest="${line#*|}"
     req_reply="${rest%%|*}"
@@ -188,4 +372,4 @@ while IFS= read -r line <&3 || [[ -n "$line" ]]; do
     execute_command "$req_token" "$req_reply" "$req_tty" "$req_cmd" &
 done
 
-echo "${RED}${NOW}[charon_daemon] FIFO closed, exiting. ${RESET}" >&2
+echo "${RED}${NOW}[charon_daemon] Command stream closed, exiting. ${RESET}" >&2
