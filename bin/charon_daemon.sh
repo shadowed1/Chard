@@ -221,7 +221,6 @@ if [[ "$SPOOL_MODE" == "1" ]]; then
     mkdir -p "$SPOOL_IN" "$SPOOL_OUT" 2>/dev/null
     echo "${YELLOW}[charon_daemon] FIFO not supported on this mount (${CMD_FIFO})${RESET}"
     echo "${YELLOW}[charon_daemon] Using the file-spool queue: ${BOLD}${SPOOL_IN}${RESET} -> ${BOLD}${SPOOL_OUT}${RESET}"
-    echo "${DIM}Probe the share with:  grep /mnt /proc/self/mountinfo ; mkfifo ${CMD_FIFO}${RESET}"
 else
     chmod 600 "$CMD_FIFO" 2>/dev/null || true
 fi
