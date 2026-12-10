@@ -48,7 +48,7 @@ for d in "/$CHARD_HOME/user/MyFiles/Downloads" "/mnt/chromeos/MyFiles/Downloads"
     [ -d "$d" ] && { SHARED="$d"; break; }
 done
 [ -z "$SHARED" ] && SHARED="$HOME/MyFiles/Downloads"
-STAGE="$SHARED/chard_icons/icons_src"
+STAGE="$SHARED/.chard_icons/icons_src"
 mkdir -p "$STAGE"
 
 ICON_ROOTS=(
