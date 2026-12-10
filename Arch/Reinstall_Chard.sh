@@ -373,7 +373,7 @@ download_file() {
                 fi
 				
                 if [ -d "/home/chronos/user/MyFiles/Downloads" ]; then
-					mv /home/chronos/user/MyFiles/Downloads/chard_icons /home/chronos/user/MyFiles/Downloads/.chard_icons 2>/dev/null
+					sudo mv /home/chronos/user/MyFiles/Downloads/chard_icons /home/chronos/user/MyFiles/Downloads/.chard_icons 2>/dev/null
                     mkdir -p /home/chronos/user/MyFiles/Downloads/.chard_icons >/dev/null 2>&1
                     sleep 0.2
                     curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_bridge_daemon.sh"            -o "/home/chronos/user/MyFiles/Downloads/.chard_icons/chard_bridge_daemon" 2>/dev/null
