@@ -9,7 +9,7 @@
 # chard_shortcut clean      -> remove every Chard stub + icon dir
 
 # Icons are prepared inside Chard with:  chard_svg
-# which stages complete icon sets in ~/MyFiles/Downloads/chard_icons/icons_src/
+# which stages complete icon sets in ~/MyFiles/Downloads/.chard_icons/icons_src/
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -58,7 +58,7 @@ CHRONOS_USER_DIR="/home/chronos/user"
 if [ ! -d "$CHRONOS_USER_DIR" ]; then
     CHRONOS_USER_DIR=$(sudo ls -d /home/chronos/user 2>/dev/null || echo "$HOME")
 fi
-SHARED="$CHRONOS_USER_DIR/MyFiles/Downloads/chard_icons"
+SHARED="$CHRONOS_USER_DIR/MyFiles/Downloads/.chard_icons"
 mkdir -p "$SHARED"
 SRC="$SHARED/icons_src"
 ICON_SIZES="16 24 32 48 64 96 128 256"
@@ -353,7 +353,7 @@ for dir in "$SHARED/icons"/*/; do
 done
 
 touch "$SHARED/.sync_now"
-sudo chown -R 1000:1000 /home/chronos/user/MyFiles/Downloads/chard_icons/
+sudo chown -R 1000:1000 /home/chronos/user/MyFiles/Downloads/.chard_icons/
 
 echo
 echo "${GREEN}${BOLD}Created $count shortcuts, skipped $skipped.${RESET}"
