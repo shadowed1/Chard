@@ -45,7 +45,7 @@ resolve_paths() {
     ICONS_HICOLOR_FLATPAK="$CHARD_ROOT/$CHARD_HOME/.local/share/flatpak/exports/share/icons/hicolor"
     ICONS_HICOLOR="$CHARD_ROOT/usr/share/icons/hicolor"
     ICONS_PIXMAPS="$CHARD_ROOT/usr/share/pixmaps"
-    SHARED="/home/chronos/user/MyFiles/Downloads/chard_icons"
+    SHARED="/home/chronos/user/MyFiles/Downloads/.chard_icons"
     STEAM_DIR="$CHARD_ROOT/$CHARD_HOME/.local/share/Steam"
     mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons" "$SHARED/icons_src"
 }
