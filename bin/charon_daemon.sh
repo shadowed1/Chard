@@ -97,7 +97,7 @@ in_chard() {
 }
 
 if [[ "$MODE" == "auto" ]]; then
-    if in_chard; then
+    if in_chard && [[ -z "$CHARON_DIR_OVERRIDE" ]]; then
         echo "${RED}[charon_daemon] You are inside Chard.${RESET}"
         echo "${YELLOW}charon_daemon belongs on the ChromeOS host (or inside Crostini),${RESET}"
         echo "${YELLOW}not inside the chroot. Run it from the ChromeOS shell or from Termina.${RESET}"
@@ -116,7 +116,7 @@ CHARD_ROOT=""
 CHARD_HOME=""
 CHARD_USER=""
 
-if [[ "$MODE" == "host" ]]; then
+if [[ "$MODE" == "host" && -z "$CHARON_DIR_OVERRIDE" ]]; then
     BASHRC_PATH=""
     if [[ -f "/home/chronos/user/.bashrc" ]]; then
         BASHRC_PATH="/home/chronos/user/.bashrc"
@@ -278,7 +278,7 @@ execute_command() {
             result=$(/bin/bash -c "$cmd" 2>&1)
         fi
         exit_code=$?
-        echo "$result"
+        printf '%s\n' "$result"
         echo "__CHARD_EXIT__:$exit_code"
     } >"$reply_fifo" 2>/dev/null
 }
@@ -362,6 +362,11 @@ while read_request; do
     rest="${rest#*|}"
     req_tty="${rest%%|*}"
     req_cmd="${rest#*|}"
+
+    if [[ "$req_cmd" == b64:* ]]; then
+        decoded=$(printf '%s' "${req_cmd#b64:}" | base64 -d 2>/dev/null)
+        [[ -n "$decoded" ]] && req_cmd="$decoded"
+    fi
 
     if [[ -z "$req_token" || -z "$req_reply" || -z "$req_cmd" ]]; then
         echo "${RED}${NOW}[charon_daemon] Malformed request: $line ${RESET}" >&2
