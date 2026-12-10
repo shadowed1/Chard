@@ -1,7 +1,7 @@
 #!/bin/bash
 # shadowed1
 # charon - runs inside Chard and sends commands to a charon_daemon.
-#
+
 #   charon            <cmd>        host channel (ChromeOS) - default
 #   charon --cros     <cmd>        ChromeOS host channel (explicit)
 #   charon --crosvm   <cmd>        Crostini (Termina/Penguin) channel
@@ -11,10 +11,10 @@
 #   charon --timeout N <cmd>       seconds to wait for a reply (default 5m)
 #   charon --no-tty   <cmd>        do not pass a controlling tty to the daemon
 #   charon --dir PATH <cmd>        force a channel directory
-#
+
 # Channels are found by looking for a live daemon:
-#   host     : /${CHARD_HOME}/charon/charon.fifo
-#   crostini : <shared Downloads>/charon/charon.fifo
+#   host     : /${CHARD_HOME}/charon/   (also the legacy hidden .charon dir)
+#   crostini : <shared Downloads>/charon or .charon
 #              Chard sees Downloads at /home/chronos/user/MyFiles/Downloads,
 #              the VM sees the same folder at /mnt/chromeos/MyFiles/Downloads.
 
@@ -44,17 +44,19 @@ fi
 CHARD_BASE=""
 [[ -n "$CHARD_HOME" ]] && CHARD_BASE="/${CHARD_HOME}"
 
+# Every plausible channel dir, hidden (.charon, legacy) and plain (charon).
 HOST_DIRS=()
-for d in "${CHARD_BASE}/charon" /home/chronos/charon /usr/local/chard/home/chronos/charon; do
-    [[ -n "$d" ]] && HOST_DIRS+=("$d")
+for base in "${CHARD_BASE}" /home/chronos /usr/local/chard/home/chronos; do
+    [[ -z "$base" ]] && continue
+    HOST_DIRS+=("$base/charon" "$base/.charon")
 done
 
-VALID_DIRS=(
-    /home/chronos/user/MyFiles/Downloads/.charon
-    "$HOME/MyFiles/Downloads/.charon"
-    /mnt/chromeos/MyFiles/Downloads/.charon
-    /mnt/shared/MyFiles/Downloads/.charon
-)
+VALID_DIRS=()
+for base in /home/chronos/user/MyFiles/Downloads "$HOME/MyFiles/Downloads" \
+            /mnt/chromeos/MyFiles/Downloads /mnt/shared/MyFiles/Downloads; do
+    [[ -d "$base" || -L "$base" ]] || continue
+    VALID_DIRS+=("$base/.charon" "$base/charon")
+done
 
 dedupe() {
     local seen=" " out=()
@@ -161,10 +163,17 @@ if [[ ${#CMD[@]} -eq 0 ]]; then
 fi
 
 TTY_DEV=""
-if [[ "$USE_TTY" == "1" ]]; then
-    TTY_DEV=$(tty 2>/dev/null | grep -E '^/dev/' || echo "/dev/tty1")
+if [[ "$USE_TTY" == 1 ]]; then
+    t=$(tty 2>/dev/null)
+    [[ "$t" == /dev/* && -c "$t" ]] && TTY_DEV="$t"
 fi
-cmd=$(printf '%q ' "${CMD[@]}" | sed 's/ $//')
+
+cmd="${CMD[*]}"
+if [[ "$cmd" == *$'\n'* ]]; then
+    payload="b64:$(printf '%s' "$cmd" | base64 | tr -d '\n')"
+else
+    payload="$cmd"
+fi
 
 run_on_channel() {
     CHARON_DIR="$1"
@@ -187,46 +196,63 @@ run_on_channel() {
     fi
     if [[ "$PROTOCOL" == "v2" && ! -p "$CMD_FIFO" ]]; then TRANSPORT="spool"; fi
 
-    ID="$$.$RANDOM"
+    ID="$$.${RANDOM}"
     SEQ=$(date +%s%N 2>/dev/null || date +%s)
-    NAME="req.$SEQ.$ID"
 
     if [[ "$TRANSPORT" == "fifo" ]]; then
         if [[ "$PROTOCOL" == "v2" ]]; then
             REPLY_NAME="reply.$ID"
-            REPLY_FIFO="$CHARON_DIR/$REPLY_NAME"
         else
             REPLY_NAME="${CHARD_BASE}/charon/reply.$ID"
-            REPLY_FIFO="${CHARD_BASE}/charon/reply.$ID"
         fi
+
+        REPLY_FIFO="$CHARON_DIR/reply.$ID"
+        [[ "$PROTOCOL" == "v1" ]] && REPLY_FIFO="$REPLY_NAME"
 
         mkfifo "$REPLY_FIFO" 2>/dev/null || true
         chmod 600 "$REPLY_FIFO" 2>/dev/null || true
 
-        ( sleep "$TIMEOUT"; kill -TERM "$$" 2>/dev/null ) &
-        WATCHDOG=$!
-
-        { printf '%s|%s|%s|%s\n' "$AUTH_TOKEN" "$REPLY_NAME" "$TTY_DEV" "$cmd"; } >"$CMD_FIFO" || {
+        { printf '%s|%s|%s|%s\n' "$AUTH_TOKEN" "$REPLY_NAME" "$TTY_DEV" "$payload"; } >"$CMD_FIFO" &
+        writer=$!
+        waited=0
+        while kill -0 "$writer" 2>/dev/null; do
+            if (( waited >= 10 )); then
+                kill "$writer" 2>/dev/null
+                echo "${RED}[charon] Daemon is not reading $CMD_FIFO (is charon_daemon running?)${RESET}" >&2
+                rm -f "$REPLY_FIFO" 2>/dev/null
+                return 1
+            fi
+            sleep 1
+            (( waited++ ))
+        done
+        wait "$writer" 2>/dev/null
+        if [[ $? -ne 0 ]]; then
             echo "${RED}[charon] Failed to write to $CMD_FIFO${RESET}" >&2
-            kill "$WATCHDOG" 2>/dev/null
+            rm -f "$REPLY_FIFO" 2>/dev/null
             return 1
-        }
+        fi
 
         exit_code=0
         found_exit=false
-        while IFS= read -r line; do
-            if [[ "$line" == "__CHARD_EXIT__:"* ]]; then
-                exit_code="${line#__CHARD_EXIT__:}"
-                [[ "$exit_code" =~ ^[0-9]+$ ]] && found_exit=true
+        deadline=$(( $(date +%s) + TIMEOUT ))
+        while :; do
+            remain=$(( deadline - $(date +%s) ))
+            (( remain < 1 )) && break
+            if ! IFS= read -r -t "$remain" line; then break; fi
+            if [[ "$line" == "__CHARD_EXIT__:"* || "$line" == "__CHARON_EXIT__:"* ]]; then
+                if [[ "$line" == "__CHARD_EXIT__:"* ]]; then
+                    code="${line#__CHARD_EXIT__:}"
+                else
+                    code="${line#__CHARON_EXIT__:}"
+                fi
+                [[ "$code" =~ ^[0-9]+$ ]] && { exit_code="$code"; found_exit=true; }
                 break
             else
                 echo "$line"
             fi
         done <"$REPLY_FIFO"
 
-        kill "$WATCHDOG" 2>/dev/null
         rm -f "$REPLY_FIFO" 2>/dev/null
-
         if [[ "$found_exit" != "true" ]]; then
             echo "${RED}[charon] No exit marker received from daemon${RESET}" >&2
             return 1
@@ -235,35 +261,48 @@ run_on_channel() {
     else
         INBOX="$CHARON_DIR/inbox"
         OUTBOX="$CHARON_DIR/outbox"
-        REQ="$INBOX/$NAME"
-        RES="$OUTBOX/res.$ID"
 
         mkdir -p "$INBOX" "$OUTBOX" 2>/dev/null || {
             echo "${RED}[charon] Cannot create spool directories in $CHARON_DIR${RESET}" >&2
             return 1
         }
-        touch "$RES"
 
-        deadline=$(( $(date +%s) + TIMEOUT ))
-        printf '%s|%s|%s|%s\n' "$AUTH_TOKEN" "outbox/res.$ID" "$TTY_DEV" "$cmd" > "$REQ"
+        RES="$OUTBOX/res.$ID"
+        REPLY_ARG="outbox/res.$ID"
+        [[ "$PROTOCOL" == "v1" ]] && REPLY_ARG="${CHARD_BASE}/charon/outbox/res.$ID"
+
+        TMP="$INBOX/.tmp.$ID"
+        printf '%s|%s|%s|%s\n' "$AUTH_TOKEN" "$REPLY_ARG" "$TTY_DEV" "$payload" >"$TMP" || {
+            echo "${RED}[charon] Failed to write request to $INBOX${RESET}" >&2
+            rm -f "$TMP" 2>/dev/null
+            return 1
+        }
+        mv -f "$TMP" "$INBOX/req.$SEQ.$ID" 2>/dev/null || {
+            echo "${RED}[charon] Failed to move request into $INBOX${RESET}" >&2
+            rm -f "$TMP" 2>/dev/null
+            return 1
+        }
 
         exit_code=0
         found_exit=false
+        deadline=$(( $(date +%s) + TIMEOUT ))
         while [[ $(date +%s) -lt $deadline ]]; do
             if [[ -f "$RES" ]]; then
                 content=$(cat "$RES" 2>/dev/null)
-                if [[ "$content" == *"__CHARD_EXIT__:"* ]]; then
-                    exit_code="${content##*__CHARD_EXIT__:}"
-                    exit_code="${exit_code//[^0-9]/}"
-                    found_exit=true
-                    printf '%s\n' "${content%__CHARD_EXIT__:*}"
+                if [[ "$content" == *"__CHARD_EXIT__:"* || "$content" == *"__CHARON_EXIT__:"* ]]; then
+                    code="${content##*__CHARD_EXIT__:}"
+                    code="${code##*__CHARON_EXIT__:}"
+                    [[ "$code" =~ ^[0-9]+$ ]] && { exit_code="$code"; found_exit=true; }
+                    body="${content%%__CHARD_EXIT__:*}"
+                    body="${body%%__CHARON_EXIT__:*}"
+                    [[ -n "$body" ]] && printf '%s\n' "$body"
                     break
                 fi
             fi
             sleep 0.25
         done
 
-        rm -f "$REQ" "$RES" 2>/dev/null
+        rm -f "$RES" 2>/dev/null
         if [[ "$found_exit" != "true" ]]; then
             echo "${RED}[charon] Timed out waiting for a reply (${TIMEOUT}s)${RESET}" >&2
             return 1
