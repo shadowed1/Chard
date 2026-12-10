@@ -13,8 +13,8 @@ RESET=$'\033[0m'
 CHARD_HOME=$(cat /.chard_home 2>/dev/null | tr -d '[:space:]')
 [ -z "$CHARD_HOME" ] && CHARD_HOME="home/chronos"
 
-SHARED="/$CHARD_HOME/user/MyFiles/Downloads/chard_icons"
-[ -d "$SHARED" ] || SHARED="/mnt/chromeos/MyFiles/Downloads/chard_icons"
+SHARED="/$CHARD_HOME/user/MyFiles/Downloads/.chard_icons"
+[ -d "$SHARED" ] || SHARED="/mnt/chromeos/MyFiles/Downloads/.chard_icons"
 
 WATCH_DIR="$SHARED/launch"
 REGISTRY="$SHARED/.chard_registry"
