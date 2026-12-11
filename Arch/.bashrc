@@ -259,7 +259,8 @@ REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
 
 if [ -d "$REQUIRED_DIR" ]; then
     if [ "$ARCH" = "aarch64" ]; then
-        BASE_DIR="/usr/local/lib/mali-native"
+        #BASE_DIR="/usr/local/lib/mali-native"
+		BASE_DIR="/usr/share/vulkan/icd.d"
         ICD_JSON="$BASE_DIR/mali_icd.json"
         LAYER_DIR="$BASE_DIR/layers"
         export SDL_VIDEODRIVER=wayland,x11
@@ -267,7 +268,7 @@ if [ -d "$REQUIRED_DIR" ]; then
         export DISPLAY="${DISPLAY:-:0}"
         export WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-wayland-0}"
         export VTEST_SOCKET_NAME=/run/chrome/virgl_test_server
-        export MALI_ZINK_KOPPER_WAYLAND=1
+        #export MALI_ZINK_KOPPER_WAYLAND=1
         unset LIBGL_ALWAYS_SOFTWARE GALLIUM_DRIVER MESA_LOADER_DRIVER_OVERRIDE VN_DEBUG
         CHARD_VK_BACKEND=default
         if [ -f "$ICD_JSON" ]; then
