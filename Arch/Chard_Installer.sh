@@ -2577,12 +2577,8 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 		echo "$XDG_RUNTIME_DIR" | sudo tee "$CHARD_ROOT/.xdg_runtime_dir" >/dev/null
 		sudo -v 2>/dev/null
 		sudo chown 1000:1000 "$CHARD_ROOT/$CHARD_HOME/.local/share/recently-used.xbel" 2>/dev/null
-        $CHARD_ROOT/bin/chard_volume > /dev/null 2>&1 &
-		$CHARD_ROOT/bin/chard_shortcut_daemon start 2>/dev/null &
-		$CHARD_ROOT/bin/chard_timezone_daemon 2>/dev/null &
         sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
         sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
-		
 		sudo cp /etc/resolv.conf "$CHARD_ROOT/etc/resolv.conf" 2>/dev/null
         sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
         sudo mount --make-rslave "$CHARD_ROOT"
@@ -2598,8 +2594,6 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 			sudo umount -l "$CHARD_ROOT/run/chrome/doc" 2>/dev/null || true
             sudo mountpoint -q "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" || sudo mount --bind "/home/chronos/user/MyFiles/Downloads" "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
             sudo mount -o remount,rw,bind "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
-            $CHARD_ROOT/bin/chard_mount 2>/dev/null
-			$CHARD_ROOT/bin/chard_mtp_mount 2>/dev/null
 			# Thanks to i-am-days for finding this. Run:
 		    echo "${GREEN}Enabling Game Mode: ${DIM}"
 		    dbus-send --system --print-reply --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:1 2>/dev/null
@@ -2709,6 +2703,9 @@ chard_unmount
 sudo cp $CHARD_ROOT/usr/bin/bindfs /usr/local/bin/chard_bindfs 2>/dev/null
 sudo chmod +x /usr/local/bin/chard_bindfs 2>/dev/null
 $CHARD_ROOT/bin/chard_shortcut 2>/dev/null
+sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
+sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
+sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
 sudo mv "$CHARD_ROOT/usr/bin/reboot" "$CHARD_ROOT/$CHARD_HOME/.reboot.bak" 2>/dev/null
 show_progress
 echo "${GREEN}[+] Chard Root is ready! To use, open a new shell and run: ${BOLD}chard root${RESET}${GREEN} or ${BOLD}cr${RESET}. "
