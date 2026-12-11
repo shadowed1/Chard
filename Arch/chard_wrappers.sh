@@ -402,7 +402,7 @@ if [ "$ARCH" = "aarch64" ]; then
     )
 fi
 
-sudo -u "$CHARD_USER" env "${ENV_UNSET[@]}" "${ENV_VARS[@]}" "$XFCE4" "$@"
+env "${ENV_UNSET[@]}" "${ENV_VARS[@]}" "$XFCE4" "$@"
 sudo setfacl -Rb "$XDG_RUNTIME_DIR" 2>/dev/null
 EOF
 
