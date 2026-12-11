@@ -1,21 +1,20 @@
 #!/bin/bash
-VERSION="0.50"
+VERSION="0.51"
 
 changelog() {
-    echo "- Added dynamic wayland socket support."
-    echo "- Chard Gentoo can now retry failed packages during Installer like Chard Arch. "
-    echo "- Added chard_sudo to cache sudo inside chroot."
-    echo "- Updated glycin and added appstream."
-    echo "- Fixed GPU Screen Recorder."
-    echo "- Added Charon, a bidirectional mkfifo script for ChromeOS <--> Chard communication for developers."
-    echo "- Updated .chard.preload for Chard Arch."
-    echo "- Updated Chard Gentoo to use Python 3.14 and LLVM 23."
-    echo "- Updated .chard.preload for Chard Arch."
-    echo "- Fixed crackling audio and audio artifacts, especially when recording/streaming - thanks to LolWRLD for fixing and reporting Chardwire gamma bug."
-    echo "- Fixed Chard Gentoo from not installing Bubblepatch, Flatpatch, Chardonnay, and others."
-    echo "- Fixed Steam not updating properly; dropped chromeos launch argument that Steam used. Added Steam to Gentoo."
-    echo "- Added chmod 666 to hidraw to enable PS5 Controllers; thanks to envelopMK for finding this fix."
-    echo "- Added chard_repair to chard reinstall command for Gentoo."
+    echo "- ARM64 GPU Virtio Acceleration enabled Thanks to days for showing how this worked and how to implement it."
+    echo "- ARM64 Vulkan support enabled! Thanks to krousseau19 (NA1LYK) for creating the installer and showing how it worked."
+    echo "- Added Meteor Lake support."
+    echo "- Adding $CROSD variable (ChromeOS Downloads path for convenience)."
+    echo "- Added generic controller support thanks to LolWRLD."
+    echo "- Added rudimentary high refresh rate support."
+    echo "- Fixed GPU Screen recorder (again)."
+    echo "- Added Flatpak autocomplete support."
+    echo "- Enhanced Chard Arch cleanup on exit to ensure all Chard apps close."
+    echo "- Added support to copy files from ChromeOS to Chard via GUI apps."
+    echo "- Enhanced chard_scale to update in real-time."
+    echo "- Updated charon to now support Crostini for tridirectional communication."
+    echo "- Removed chard_run logic in Chard Arch."
+    echo "- Improved Help commands for Chard Arch."
 
-    echo
 }
