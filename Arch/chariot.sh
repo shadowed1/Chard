@@ -1887,25 +1887,25 @@ checkpoint_175() {
     sudo groupmod -g 27 video
     sudo groupmod -g 403 hidraw
     sudo groupmod -g 222 input
-    #ARCH="$(uname -m)"
-    #if [[ "$ARCH" == "aarch64" || "$ARCH" == "arm64" ]]; then
-    #    retry_pacman "sudo pacman -S --needed --noconfirm git base-devel cmake ninja meson python patchelf pkgconf curl wayland wayland-protocols libdrm libxcb libx11 libxrandr xcb-util xcb-util-keysyms vulkan-icd-loader vulkan-tools shaderc spirv-tools glslang mesa mesa-utils xorg-xwayland xorg-xdpyinfo xorg-xwininfo xorg-xwd xxhash"
-    #    retry_pacman "yay -S --needed --noconfirm assimp"
-    #    cd
-    #    rm -rf mali-native 2>/dev/null
-    #    git clone --branch main https://github.com/krousseau19/mali-native.git ~/mali-native &&
-    #    cd ~/mali-native
-    #    tools/install.sh vk
-    #    sh vkmark/build-vkmark.sh
-    #    tools/run-tests.sh
-    #    tools/install.sh all
-    #    tools/check-installed.sh
-    #    cd
-    #    rm -rf mali-native 2>/dev/null
-    #else
-    #    echo
-    #    echo "${BLUE}Not ARM64 system ($ARCH), skipping. ${RESET}"
-    #fi
+    ARCH="$(uname -m)"
+    if [[ "$ARCH" == "aarch64" || "$ARCH" == "arm64" ]]; then
+        retry_pacman "sudo pacman -S --needed --noconfirm git base-devel cmake ninja meson python patchelf pkgconf curl wayland wayland-protocols libdrm libxcb libx11 libxrandr xcb-util xcb-util-keysyms vulkan-icd-loader vulkan-tools shaderc spirv-tools glslang mesa mesa-utils xorg-xwayland xorg-xdpyinfo xorg-xwininfo xorg-xwd xxhash"
+        retry_pacman "yay -S --needed --noconfirm assimp"
+        cd
+        rm -rf mali-native 2>/dev/null
+        git clone --branch dev https://github.com/krousseau19/mali-native.git ~/mali-native &&
+        cd ~/mali-native
+        tools/install.sh vk
+        sh vkmark/build-vkmark.sh
+        tools/run-tests.sh
+        tools/install.sh all
+        tools/check-installed.sh
+        cd
+        rm -rf mali-native 2>/dev/null
+    else
+        echo
+        echo "${BLUE}Not ARM64 system ($ARCH), skipping. ${RESET}"
+    fi
 }
 run_checkpoint 175 "Skipping vulkan for ARM64" checkpoint_175
 
