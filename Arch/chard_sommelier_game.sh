@@ -1,5 +1,6 @@
 #!/bin/bash
 # Thanks to Days for enabling native mouse capture with --application-id=org.chromium.arc.session.1
+# This script is useless now that we patch Sommelier to re-enable context menus. It isn't used for anything. Use chard_sommelier
 SOMMELIER_DISPLAY="$XDG_RUNTIME_DIR/wayland-0"
 SOMMELIER_DRM_DEVICE="/dev/dri/renderD128"
 ARCH="$(uname -m)"
