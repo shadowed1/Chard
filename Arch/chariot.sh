@@ -1893,7 +1893,7 @@ checkpoint_175() {
         retry_pacman "yay -S --needed --noconfirm assimp"
         cd
         rm -rf mali-native 2>/dev/null
-        git clone --branch dev https://github.com/krousseau19/mali-native.git ~/mali-native &&
+        git clone --branch main https://github.com/krousseau19/mali-native.git ~/mali-native &&
         cd ~/mali-native
         tools/install.sh vk
         sh vkmark/build-vkmark.sh
