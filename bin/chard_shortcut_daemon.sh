@@ -4,7 +4,9 @@
 # chard_shortcut_daemon stop - stop daemon
 # chard_shortcut_daemon status - check if daemon is running
 # chard_shortcut_daemon sync - one-shot sync then exit
-# chard_shortcut_daemon check - diagnostics (bridge daemon + missing icons)
+# chard_shortcut_daemon check - diagnostics
+# chard_shortcut_daemon sync force - one-shot sync that overwrites existing files
+
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -13,6 +15,7 @@ MAGENTA=$'\033[35m'
 CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
+
 DEFAULT_CHARD_ROOT="/usr/local/chard"
 LOG_FILE="$CHARD_ROOT/tmp/chard_shortcut_daemon.log"
 PID_FILE="$CHARD_ROOT/tmp/chard_shortcut_daemon.pid"
@@ -21,6 +24,22 @@ POLL_INTERVAL=20
 
 log() {
     echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$LOG_FILE"
+}
+
+files_match() {
+    local a="$1" b="$2"
+    [ -f "$a" ] && [ -f "$b" ] || return 1
+    [ "$(cat "$a")" = "$(cat "$b")" ]
+}
+
+replace_if_changed() {
+    local tmp="$1" dest="$2"
+    if [ -f "$dest" ] && files_match "$tmp" "$dest"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    mv "$tmp" "$dest"
+    return 0
 }
 
 die() {
@@ -76,7 +95,11 @@ run_svg_in_chard() {
 
 do_sync() {
     run_svg_in_chard
-    sudo "$CHARD_ROOT/bin/chard_shortcut" sync
+    if [ "$FORCE" = "1" ]; then
+        sudo "$CHARD_ROOT/bin/chard_shortcut" force
+    else
+        sudo "$CHARD_ROOT/bin/chard_shortcut" sync
+    fi
 }
 
 pid_write() { echo $$ > "$PID_FILE"; }
@@ -105,6 +128,7 @@ run_daemon() {
     pid_write
     log "chard_shortcut_daemon started (PID $$, $CHARD_ROOT, poll=${POLL_INTERVAL}s)"
     do_sync >> "$LOG_FILE" 2>&1
+    FORCE=0
     local last_checksum=""
     while true; do
         sleep "$POLL_INTERVAL"
@@ -121,19 +145,31 @@ run_daemon() {
 sync_aliases() {
     local bashrc="$CHARD_ROOT/$CHARD_HOME/.bashrc"
     local aliases_file="$SHARED/.chard_aliases"
-    > "$aliases_file"
+    local aliases_tmp="$SHARED/.chard_aliases.$$.tmp"
+    > "$aliases_tmp"
     if [ -f "$bashrc" ]; then
         grep -E "^alias " "$bashrc" | while read -r line; do
             local aname aval
             aname=$(echo "$line" | sed "s/alias \([^=]*\)=.*/\1/")
             aval=$(echo "$line" | sed "s/alias [^=]*=['\"]//;s/['\"]$//")
-            echo "$aname=$aval" >> "$aliases_file"
+            echo "$aname=$aval" >> "$aliases_tmp"
         done
-        log "Aliases synced ($(wc -l < "$aliases_file") entries)"
+        if replace_if_changed "$aliases_tmp" "$aliases_file"; then
+            log "Aliases synced ($(wc -l < "$aliases_file") entries)"
+        else
+            log "Aliases unchanged - existing .chard_aliases left alone"
+        fi
+    else
+        rm -f "$aliases_tmp"
     fi
 }
 
 CMD="${1:-start}"
+FORCE="${CHARD_SHORTCUT_FORCE:-0}"
+if [ "${2:-}" = "force" ] || [ "${2:-}" = "--force" ]; then
+    FORCE=1
+fi
+
 case "$CMD" in
     start)
         if pid_running; then
@@ -179,7 +215,7 @@ case "$CMD" in
         resolve_paths
         sync_aliases
         do_sync
-        echo "${GREEN}One-shot sync complete. See $LOG_FILE for details. ${RESET}"
+        echo "${GREEN}One-shot sync complete (existing files skipped). See $LOG_FILE for details. ${RESET}"
         ;;
 
     check)
@@ -194,6 +230,6 @@ case "$CMD" in
         ;;
 
     *)
-        echo "Usage: $0 {start|stop|status|sync|check}" >&2
+        echo "Usage: $0 {start|stop|status|sync|check} [force]" >&2
         ;;
 esac
