@@ -1030,7 +1030,7 @@ echo
 		;;
 		reinstall|update)
 		    CLEANUP_ENABLED=1
-			chard_reinstall
+			$CHARD_ROOT/bin/chard_reinstall
 		;;
 		repair)
 			CLEANUP_ENABLED=1
