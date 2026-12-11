@@ -1185,7 +1185,7 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
     							xdg-mime default org.gnome.Nautilus.desktop application/x-gnome-saved-search 2>/dev/null
 				                /bin/chard_downgrade_bwrap_flatpak 2>/dev/null
 								/bin/chard_bindfs 2>/dev/null
-								#/bin/vulkan_for_mali 2>/dev/null
+								/bin/vulkan_for_mali 2>/dev/null
 								sudo groupmod -g 27 video
 								sudo groupmod -g 403 hidraw
 								sudo groupmod -g 222 input
