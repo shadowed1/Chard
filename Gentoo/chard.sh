@@ -561,19 +561,7 @@ export M4PATH="$CHARD_ROOT/usr/share/m4${M4PATH:+:$M4PATH}"
 export MANPATH="$CHARD_ROOT/usr/share/man:$CHARD_ROOT/usr/local/share/man${MANPATH:+:$MANPATH}"
 export XDG_DATA_DIRS="$CHARD_ROOT/usr/share:$CHARD_ROOT/usr/local/share:/usr/share/flatpak/exports/share:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share:$XDG_DATA_DIRS"
 
-if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
-    eval "$(dbus-launch --sh-syntax )"
-    export DBUS_SESSION_BUS_ADDRESS
-    export DBUS_SESSION_BUS_PID
-fi
-
-CHARD_DBUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS/unix:path=\/tmp\//unix:path=$CHARD_ROOT\/tmp\/}"
-
-sudo env -u LD_LIBRARY_PATH -u LD_PRELOAD \
-    tee "$CHARD_ROOT/.chard_dbus" >/dev/null <<EOF
-export DBUS_SESSION_BUS_ADDRESS='$CHARD_DBUS_ADDRESS'
-export DBUS_SESSION_BUS_PID='$DBUS_SESSION_BUS_PID'
-EOF
+export DBUS_SESSION_BUS_ADDRESS=unix:path=/run/chrome/bus
 
 
 export LIBGL_DRIVERS_PATH="$CHARD_ROOT/usr/lib64/dri:$CHARD_ROOT/usr/lib/dri"
