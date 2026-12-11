@@ -7,9 +7,8 @@
 # chard_shortcut list       -> registered apps
 # chard_shortcut steam      -> sync, but rescan the Steam library first
 # chard_shortcut clean      -> remove every Chard stub + icon dir
+# chard_shortcut force      -> sync, overwriting files that already exist
 
-# Icons are prepared inside Chard with:  chard_svg
-# which stages complete icon sets in ~/MyFiles/Downloads/.chard_icons/icons_src/
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -28,6 +27,61 @@ fi
 
 CMD="${1:-sync}"
 
+FORCE=0
+if [ "$CMD" = "force" ]; then
+    FORCE=1
+    CMD="sync"
+elif [ "${2:-}" = "force" ] || [ "${2:-}" = "--force" ]; then
+    FORCE=1
+fi
+
+
+exists_root() { [ -e "$1" ] || sudo test -e "$1" 2>/dev/null; }
+
+install_file() {
+    local src="$1" dest="$2"
+    if [ "$FORCE" != "1" ] && exists_root "$dest"; then
+        return 1
+    fi
+    sudo cp "$src" "$dest" && sudo chmod 644 "$dest"
+    return 0
+}
+
+install_file_plain() {
+    local src="$1" dest="$2"
+    if [ "$FORCE" != "1" ] && [ -e "$dest" ]; then
+        return 1
+    fi
+    cp "$src" "$dest"
+    return 0
+}
+
+write_if_absent() {
+    local dest="$1"
+    if [ "$FORCE" != "1" ] && [ -e "$dest" ]; then
+        cat > /dev/null
+        return 1
+    fi
+    cat > "$dest"
+    return 0
+}
+
+files_match() {
+    local a="$1" b="$2"
+    [ -f "$a" ] && [ -f "$b" ] || return 1
+    [ "$(cat "$a")" = "$(cat "$b")" ]
+}
+
+replace_if_changed() {
+    local tmp="$1" dest="$2"
+    if [ -f "$dest" ] && files_match "$tmp" "$dest"; then
+        rm -f "$tmp"
+        return 1
+    fi
+    mv "$tmp" "$dest"
+    return 0
+}
+
 DEFAULT_CHARD_ROOT="/usr/local/chard"
 
 if [ -n "$CHARD_ROOT" ] && [ -f "$CHARD_ROOT/.install_path" ]; then
@@ -41,7 +95,9 @@ else
 fi
 
 U_HASH=$(sudo ls /home/.shadow/ | grep -v 'salt\|root' | head -1)
-echo "$U_HASH" | sudo tee "$CHARD_ROOT/.chard_hash" > /dev/null
+if [ "$FORCE" = "1" ] || ! sudo grep -qx "$U_HASH" "$CHARD_ROOT/.chard_hash" 2>/dev/null; then
+    echo "$U_HASH" | sudo tee "$CHARD_ROOT/.chard_hash" > /dev/null
+fi
 
 CHARD_USER=$(cat "$CHARD_ROOT/.chard_user" 2>/dev/null || echo "chronos")
 CHARD_HOME=$(cat "$CHARD_ROOT/.chard_home" 2>/dev/null || echo "/home/chronos")
@@ -80,13 +136,7 @@ if [ "$CMD" = "check" ]; then
     echo "Stubs          : $SHARED/desktops ($(ls "$SHARED/desktops" 2>/dev/null | wc -l))"
     echo "Registry       : $(wc -l < "$SHARED/.chard_registry" 2>/dev/null || echo 0) apps"
 
-    hb=$(sudo cat "$SHARED/.bridge_heartbeat" 2>/dev/null)
-    if [ -z "$hb" ]; then
-        echo "${RED}Crostini bridge daemon: NOT running - shortcuts cannot launch${RESET}"
-        echo "${YELLOW}Open the Crostini terminal and run chard_share.sh (see the end of this output).${RESET}"
-    else
-        echo "${GREEN}Crostini bridge daemon: alive${RESET} (last heartbeat $hb)"
-    fi
+    echo
 
     queued=$(sudo ls "$SHARED/launch" 2>/dev/null | wc -l)
     if [ "$queued" -gt 0 ]; then
@@ -148,16 +198,22 @@ echo "${CYAN}Extracting Chard aliases...${RESET}"
 mkdir -p "$SHARED"
 BASHRC="$CHARD_ROOT/$CHARD_HOME/.bashrc"
 ALIASES_FILE="$SHARED/.chard_aliases"
-> "$ALIASES_FILE"
+ALIASES_TMP="$SHARED/.chard_aliases.$$.tmp"
+> "$ALIASES_TMP"
 if [ -f "$BASHRC" ]; then
     grep -E "^alias " "$BASHRC" | while read -r line; do
         name=$(echo "$line" | sed "s/alias \([^=]*\)=.*/\1/")
         value=$(echo "$line" | sed "s/alias [^=]*=['\"]//;s/['\"]$//")
-        echo "$name=$value" >> "$ALIASES_FILE"
+        echo "$name=$value" >> "$ALIASES_TMP"
     done
-    echo "  $(wc -l < "$ALIASES_FILE") aliases written to .chard_aliases"
+    if replace_if_changed "$ALIASES_TMP" "$ALIASES_FILE"; then
+        echo "  $(wc -l < "$ALIASES_FILE") aliases written to .chard_aliases"
+    else
+        echo "  aliases unchanged - existing .chard_aliases left alone"
+    fi
 else
     echo "  No .bashrc found at $BASHRC"
+    rm -f "$ALIASES_TMP"
 fi
 
 if [ -d "$SRC" ]; then
@@ -200,23 +256,22 @@ install_icons() {
     sudo chmod 755 "$icon_dir"
     mkdir -p "$shared_icon_dir"
 
-    local count=0 best_src=""
+    local new=0 present=0 best_src=""
 
     if [ -d "$staged_dir" ]; then
         for size in $ICON_SIZES; do
-            local src="$staged_dir/$size.png"
+            src="$staged_dir/$size.png"
             [ -f "$src" ] || continue
-            sudo cp "$src" "$icon_dir/$size.png"
-            sudo chmod 644 "$icon_dir/$size.png"
-            cp "$src" "$shared_icon_dir/$size.png"
-            count=$((count + 1))
+            install_file "$src" "$icon_dir/$size.png" && new=$((new + 1))
+            install_file_plain "$src" "$shared_icon_dir/$size.png"
+            exists_root "$icon_dir/$size.png" && present=$((present + 1))
             [ -z "$best_src" ] && best_src="$src"
         done
     fi
 
-    if [ "$count" = "0" ]; then
+    if [ "$present" = "0" ]; then
         for size in $ICON_SIZES; do
-            local src=""
+            src=""
             src="$ICONS_HICOLOR/${size}x${size}/apps/${icon_name}.png"
             [ -f "$src" ] || src="$ICONS_HICOLOR_USER/${size}x${size}/apps/${icon_name}.png"
             [ -f "$src" ] || src="$ICONS_HICOLOR_FLATPAK/${size}x${size}/apps/${icon_name}.png"
@@ -224,37 +279,40 @@ install_icons() {
             [ -f "$src" ] || src="$ICONS_PIXMAPS/${icon_name}.png"
             [ -f "$src" ] || continue
 
-            sudo cp "$src" "$icon_dir/$size.png"
-            sudo chmod 644 "$icon_dir/$size.png"
-            cp "$src" "$shared_icon_dir/$size.png"
-            count=$((count + 1))
+            install_file "$src" "$icon_dir/$size.png" && new=$((new + 1))
+            install_file_plain "$src" "$shared_icon_dir/$size.png"
+            exists_root "$icon_dir/$size.png" && present=$((present + 1))
             [ -z "$best_src" ] && best_src="$src"
         done
     fi
 
-    if [ "$count" = "0" ]; then
+    if [ "$present" = "0" ]; then
         best_src=$(find_png "$icon_name")
         [ -z "$best_src" ] && best_src="$SRC/chard-app-default/256.png"
         if [ -n "$best_src" ] && [ -f "$best_src" ]; then
             for size in $ICON_SIZES; do
-                sudo cp "$best_src" "$icon_dir/$size.png" 2>/dev/null
-                sudo chmod 644 "$icon_dir/$size.png" 2>/dev/null
-                cp "$best_src" "$shared_icon_dir/$size.png" 2>/dev/null
-                count=$((count + 1))
+                install_file "$best_src" "$icon_dir/$size.png" 2>/dev/null && new=$((new + 1))
+                install_file_plain "$best_src" "$shared_icon_dir/$size.png" 2>/dev/null
+                exists_root "$icon_dir/$size.png" && present=$((present + 1))
             done
         fi
     fi
 
-    if [ -f "$icon_dir/256.png" ]; then
+    if [ "$FORCE" != "1" ] && exists_root "$icon_dir/icon.png"; then
+        :  
+    elif [ -f "$icon_dir/256.png" ]; then
         sudo cp "$icon_dir/256.png" "$icon_dir/icon.png"
     elif [ -f "$icon_dir/128.png" ]; then
         sudo cp "$icon_dir/128.png" "$icon_dir/icon.png"
     fi
     sudo chmod 644 "$icon_dir/icon.png" 2>/dev/null
 
-    echo "$icon_name" > "$shared_icon_dir/.icon_name"
+    if [ "$FORCE" = "1" ] || [ ! -e "$shared_icon_dir/.icon_name" ]; then
+        echo "$icon_name" > "$shared_icon_dir/.icon_name"
+    fi
+
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
-    echo "$count"
+    echo "$new $present"
 }
 
 generate_app_id() {
@@ -279,13 +337,14 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null' EXIT
 
-rm -f "$SHARED/desktops"/chard-*.desktop 2>/dev/null
 REG_TMP="$SHARED/.chard_registry.$$.tmp"
 > "$REG_TMP"
 
 count=0
+count_new=0
 skipped=0
 iconless=0
+stubs_skipped=0
 
 for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLATPAK"/*.desktop; do
     [ -f "$df" ] || continue
@@ -318,10 +377,13 @@ for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLAT
 
     app_id=$(generate_app_id "$desktop_file_id")
     icon_name=$(icon_basename "$icon")
-    icons_count=$(install_icons "$icon_name" "$app_id")
-    [ "$icons_count" = "0" ] && iconless=$((iconless+1))
+    icons_info=$(install_icons "$icon_name" "$app_id")
+    icons_new=${icons_info% *}
+    icons_total=${icons_info#* }
+    [ "$icons_total" = "0" ] && iconless=$((iconless+1))
 
-    cat > "$SHARED/desktops/chard-${desktop_file_id}.desktop" << DESKTOP
+    stub="$SHARED/desktops/chard-${desktop_file_id}.desktop"
+    if write_if_absent "$stub" << DESKTOP
 [Desktop Entry]
 Type=Application
 Name=$name
@@ -331,32 +393,66 @@ Terminal=false
 NoDisplay=false
 StartupWMClass=$wm_class
 DESKTOP
+    then
+        count_new=$((count_new+1))
+    else
+        stubs_skipped=$((stubs_skipped+1))
+    fi
 
     printf '%s\t%s\t%s\t%s\t%s\t%s\n' \
         "$desktop_file_id" "$name" "$exec_line" "$icon_name" "$terminal" "$app_id" \
         >> "$REG_TMP"
 
-    printf "  ${GREEN}%-42s${RESET} ${YELLOW}%s${RESET} (%s icons)\n" \
-        "$name" "$app_id" "$icons_count"
+    if [ "$icons_new" = "0" ]; then
+        printf "  ${GREEN}%-42s${RESET} ${BLUE}%s${RESET}${CYAN}   (%s icons already present)\n" \
+            "$name" "$app_id" "$icons_total"
+    else
+        printf "  ${GREEN}%-42s${RESET} ${YELLOW}%s${RESET} (%s new icons, %s total)\n" \
+            "$name" "$app_id" "$icons_new" "$icons_total"
+    fi
 
     count=$((count+1))
 done
 
-mv "$REG_TMP" "$SHARED/.chard_registry"
-chmod 644 "$SHARED/.chard_registry"
+if replace_if_changed "$REG_TMP" "$SHARED/.chard_registry"; then
+    chmod 644 "$SHARED/.chard_registry"
+    echo
+    echo "  registry updated"
+else
+	echo
+    echo "  registry unchanged - existing .chard_registry left alone"
+fi
 
-for dir in "$SHARED/icons"/*/; do
-    [ -d "$dir" ] || continue
-    id=$(basename "$dir")
-    awk -F'\t' -v id="$id" '$6 == id { found = 1 } END { exit !found }' \
-        "$SHARED/.chard_registry" 2>/dev/null || rm -rf "$dir"
-done
+if [ "$count" -gt 0 ]; then
+    for stub in "$SHARED/desktops"/chard-*.desktop; do
+        [ -f "$stub" ] || continue
+        grep -q '^Exec=/bin/chard_bridge' "$stub" || continue
+        id=$(basename "$stub" .desktop)
+        id="${id#chard-}"
+        awk -F'\t' -v id="$id" '$1 == id { found = 1 } END { exit !found }' \
+            "$SHARED/.chard_registry" 2>/dev/null || {
+                mkdir -p "$SHARED/desktops_removed"
+                mv "$stub" "$SHARED/desktops_removed/$(basename "$stub").$(date +%Y%m%d-%H%M%S)"
+            }
+    done
+fi
 
+if [ "$count" -gt 0 ]; then
+    for dir in "$SHARED/icons"/*/; do
+        [ -d "$dir" ] || continue
+        id=$(basename "$dir")
+        awk -F'\t' -v id="$id" '$6 == id { found = 1 } END { exit !found }' \
+            "$SHARED/.chard_registry" 2>/dev/null || rm -rf "$dir"
+    done
+fi
 touch "$SHARED/.sync_now"
 sudo chown -R 1000:1000 /home/chronos/user/MyFiles/Downloads/.chard_icons/
 
 echo
-echo "${GREEN}${BOLD}Created $count shortcuts, skipped $skipped.${RESET}"
+echo "${GREEN}${BOLD}$count shortcuts registered (${BOLD}$count_new${RESET} ${GREEN}new, ${BOLD}$stubs_skipped${RESET} ${GREEN}already existed). Skipped $skipped non-app entries.${RESET}"
+if [ "$stubs_skipped" -gt 0 ]; then
+    echo "${YELLOW}${stubs_skipped} existing stub(s) left untouched - use ${BOLD}chard_shortcut force${RESET} to rebuild them.${RESET}"
+fi
 if [ "$iconless" -gt 0 ]; then
     echo "${YELLOW}${iconless} app(s) still have no icon - run chard_svg inside Chard.${RESET}"
 fi
