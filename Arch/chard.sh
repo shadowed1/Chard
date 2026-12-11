@@ -1046,5 +1046,13 @@ echo
         	CLEANUP_ENABLED=1
         	chard_unmount
         ;;
-
+        share)
+        	echo "${GREEN}"
+			echo
+			echo "To enable icons and shortcuts for Chard, start Termina (Crostini), share your Downloads folder to Linux, and copy paste in Terminal: ${BOLD}"
+			echo
+			echo 'bash <(wget -qO- "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_share.sh")'
+			echo "${RESET}"
+			echo
+        ;;
 esac
