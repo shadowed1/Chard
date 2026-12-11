@@ -1046,7 +1046,5 @@ echo
         	CLEANUP_ENABLED=1
         	chard_unmount
         ;;
-    	*)
-        	chard_run "$cmd" "$@"
-        ;;
+
 esac
