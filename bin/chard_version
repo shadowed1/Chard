@@ -5,7 +5,7 @@ changelog() {
     echo "- ARM64 GPU Virtio Acceleration enabled Thanks to days for showing how this worked and how to implement it."
     echo "- ARM64 Vulkan support enabled! Thanks to krousseau19 (NA1LYK) for creating the installer and showing how it worked."
     echo "- Added Meteor Lake support."
-    echo "- Adding $CROSD variable (ChromeOS Downloads path for convenience)."
+    echo "- Adding CROSD variable (ChromeOS Downloads path for convenience)."
     echo "- Added generic controller support thanks to LolWRLD."
     echo "- Added rudimentary high refresh rate support."
     echo "- Fixed GPU Screen recorder (again)."
