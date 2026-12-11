@@ -36,6 +36,10 @@ CHARD_DRY_RUN="${CHARD_DRY_RUN:-0}"
 CHARDQUIET="${CHARDQUIET:-0}"
 CHARD_KEEP=()
 
+CHARD_DENY=" chrome chrome_crashpad_handler chrome-sandbox arc_manager arc_keymintd arcvm crostini cicerone cras cros-disks cupsd "
+CHARD_CHILDREN=" "
+CHARD_STOPPED=0
+
 chard_is_chain() {
     local cmd="$1"
     [[ "$cmd" == *chroot* ]] && return 0
@@ -56,9 +60,56 @@ chard_protect_ancestors() {
     done
 }
 
+chard_build_children() {
+    local -A kids
+    local st pid pp cur
+    for st in /proc/[0-9]*/status; do
+        pid=${st#/proc/}; pid=${pid%%/status}
+        pp=$(grep -m1 '^PPid' "$st" 2>/dev/null | tr -dc '0-9')
+        [[ -z "$pp" ]] && continue
+        kids[$pp]+=" $pid"
+    done
+    CHARD_CHILDREN=" "
+    local stack=("$$")
+    while [[ ${#stack[@]} -gt 0 ]]; do
+        cur=${stack[-1]}; unset "stack[-1]"
+        [[ "$CHARD_CHILDREN" == *" $cur "* ]] && continue
+        CHARD_CHILDREN+=" $cur "
+        for pid in ${kids[$cur]}; do
+            stack+=("$pid")
+        done
+    done
+}
+
+chard_is_chard_proc() {
+    local pid="$1" comm exe arg
+    [[ -z "$CHARD_ROOT" || ! -d "$CHARD_ROOT" ]] && return 1
+    comm=$(cat "/proc/$pid/comm" 2>/dev/null)
+    [[ "$CHARD_DENY" == *" $comm "* ]] && return 1
+    exe=$(readlink -f "/proc/$pid/exe" 2>/dev/null)
+    [[ "$exe" == /opt/google/chrome* ]] && return 1
+    [[ -n "$exe" && "$exe" == "$CHARD_ROOT"/* ]] && return 0
+
+    if [[ "$comm" == "sommelier" || "$comm" == "chard_sommelier" || "$comm" == Xwayland* || "$comm" == "chard_Xwayland" ]]; then
+        grep -aq 'chard' "/proc/$pid/cmdline" 2>/dev/null && return 0
+        return 1
+    fi
+    while IFS= read -r -d '' arg; do
+        [[ "$arg" == "$CHARD_ROOT"* ]] && return 0
+        [[ "$arg" == /bin/chard* || "$arg" == /usr/bin/chard* || "$arg" == /usr/local/bin/chard* ]] && return 0
+    done < "/proc/$pid/cmdline" 2>/dev/null
+    [[ "$CHARD_CHILDREN" == *" $pid "* ]] && return 0
+    return 1
+}
+
 chard_scan_pids() {
     local -A cand
     local line pid
+
+    if [[ -z "$CHARD_ROOT" || ! -d "$CHARD_ROOT" ]]; then
+        return 0
+    fi
+    chard_build_children
 
     while IFS= read -r line; do
         [[ "$line" == *" -> $CHARD_ROOT"* ]] || continue
@@ -71,10 +122,15 @@ chard_scan_pids() {
         cand[$pid]=1
     done < <(grep -al "$CHARD_ROOT" /proc/[0-9]*/cmdline 2>/dev/null)
 
+    for pid in ${CHARD_CHILDREN}; do
+        cand[$pid]=1
+    done
+
     for pid in "${!cand[@]}"; do
         [[ "$pid" == "$$" ]] && continue
         [[ "$CHARD_PROTECTED" == *" $pid "* ]] && continue
         [[ -e "/proc/$pid/cmdline" ]] || continue
+        chard_is_chard_proc "$pid" || continue
         if [[ "$CHARD_KEEP" ]]; then
             local cmd
             cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
@@ -154,8 +210,14 @@ chard_kill_session() {
 }
 
 cleanup_chroot() {
-	sudo stop chard 2>/dev/null
     [[ "$CLEANUP_ENABLED" -eq 1 ]] || return 0
+    if [[ -z "$CHARD_ROOT" || "$CHARD_ROOT" == "/" || ! -d "$CHARD_ROOT" ]]; then
+        return 0
+    fi
+    if [[ "$CHARD_STOPPED" -eq 0 ]]; then
+        CHARD_STOPPED=1
+        sudo stop chard 2>/dev/null
+    fi
     chard_kill_session
     echo "${RESET}"
     sudo umount -l "$CHARD_ROOT/run/cras"   2>/dev/null || true
@@ -248,7 +310,7 @@ cleanup_chroot() {
     sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
     sleep 0.05
     sudo setfacl -Rb /run/chrome 2>/dev/null
-	echo "${BLUE}Disabling Game Mode: ${DIM}"
+	echo "${BLUE}Disabling Game Mode ${DIM}"
 	dbus-send --system --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:0 >/dev/null 2>&1
 	if [[ -n "$CHARD_SESSION_LIST" ]]; then
 		sudo kill -9 $CHARD_SESSION_LIST 2>/dev/null
@@ -291,135 +353,20 @@ case "$ARCH" in
         ;;
 esac
 
-chard_run() {
-    if [ $# -lt 1 ]; then
-        echo "${GREEN}chard ${RESET}${RED}binary${YELLOW} --args${RESET}"
-        return 1
-    fi
-
-ARCH=$(uname -m)
-case "$ARCH" in
-    x86_64)
-        CHOST="x86_64-pc-linux-gnu"
-        ;;
-    aarch64|arm64)
-        CHOST="aarch64-unknown-linux-gnu"
-        ;;
-    *)
-        echo "[!] Unsupported architecture: $ARCH"
-        ;;
-esac
-
-export ARCH
-export CHOST
-export CHARD_RC="$CHARD_ROOT/.chardrc"
-export GIT_EXEC_PATH="$CHARD_ROOT/usr/lib/git-core"
-export PYTHONMULTIPROCESSING_START_METHOD=fork
-
-export CC="$CHARD_ROOT/usr/bin/gcc"
-export CXX="$CHARD_ROOT/usr/bin/g++"
-export AR="$CHARD_ROOT/usr/bin/ar"
-export NM="$CHARD_ROOT/usr/bin/gcc-nm"
-export RANLIB="$CHARD_ROOT/usr/bin/gcc-ranlib"
-export STRIP="$CHARD_ROOT/usr/bin/strip"
-export LD="$CHARD_ROOT/usr/bin/ld"
-
-# <<< CHARD_MARCH_NATIVE >>>
-CFLAGS="-march=native -O2 -pipe "
-[[ -d "$CHARD_ROOT/usr/include" ]] && CFLAGS+="-I$CHARD_ROOT/usr/include "
-[[ -d "$CHARD_ROOT/include" ]] && CFLAGS+="-I$CHARD_ROOT/include "
-export CFLAGS
-
-COMMON_FLAGS="-march=native -O2 -pipe"
-FCFLAGS="$COMMON_FLAGS"
-FFLAGS="$COMMON_FLAGS"
-
-CXXFLAGS="$CFLAGS"
-# <<< END CHARD_MARCH_NATIVE >>>
-
-LDFLAGS=""
-[[ -d "$CHARD_ROOT/usr/lib64" ]] && LDFLAGS+="-L$CHARD_ROOT/usr/lib64 "
-[[ -d "$CHARD_ROOT/lib64" ]] && LDFLAGS+="-L$CHARD_ROOT/lib64 "
-[[ -d "$CHARD_ROOT/usr/local/lib64" ]] && LDFLAGS+="-L$CHARD_ROOT/usr/local/lib64 "
-[[ -d "$CHARD_ROOT/usr/lib" ]] && LDFLAGS+="-L$CHARD_ROOT/usr/lib "
-[[ -d "$CHARD_ROOT/lib" ]] && LDFLAGS+="-L$CHARD_ROOT/lib "
-[[ -d "$CHARD_ROOT/usr/local/lib" ]] && LDFLAGS+="-L$CHARD_ROOT/usr/local/lib "
-
-export LDFLAGS
-export FCFLAGS
-export FFLAGS
-
-PATHS_TO_ADD=(
-    "$PYEXEC_DIR"
-    "$CHARD_ROOT/usr/bin"
-    "$CHARD_ROOT/bin"
-    "$CHARD_ROOT/usr/local/bin"
-    "$CHARD_ROOT/usr/bin"
-	"$CHARD_ROOT/opt"
-)
-LIBS_TO_ADD=(
-    #"$CHARD_ROOT/usr/lib64"
-    #"$CHARD_ROOT/lib64"
-    #"$CHARD_ROOT/usr/lib"
-    #"$CHARD_ROOT/usr/lib32"
-    #"$CHARD_ROOT/lib"
-    "$LLVM_DIR/lib"
-)
-
-
-unique_join() {
-    local IFS=':'
-    local seen=()
-    for p in "$@"; do
-        [[ -n "$p" && -d "$p" && ! " ${seen[*]} " =~ " $p " ]] && seen+=("$p")
-    done
-    echo "${seen[*]}"
-}
-
-#export PATH="$(unique_join "${PATHS_TO_ADD[@]}"):$PATH"
-#export LD_LIBRARY_PATH="$(unique_join "${LIBS_TO_ADD[@]}")${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
-export MAGIC="$CHARD_ROOT/usr/share/file/misc/magic.mgc"
-export GIT_TEMPLATE_DIR="$CHARD_ROOT/usr/share/git-core/templates"
-export CPPFLAGS="-I$CHARD_ROOT/usr/include"
-export ACLOCAL_PATH="$CHARD_ROOT/usr/share/aclocal${ACLOCAL_PATH:+:$ACLOCAL_PATH}"
-export M4PATH="$CHARD_ROOT/usr/share/m4${M4PATH:+:$M4PATH}"
-export MANPATH="$CHARD_ROOT/usr/share/man:$CHARD_ROOT/usr/local/share/man${MANPATH:+:$MANPATH}"
-export XDG_DATA_DIRS="$CHARD_ROOT/usr/share:$CHARD_ROOT/usr/local/share:/usr/share/flatpak/exports/share:/var/lib/flatpak/exports/share:$HOME/.local/share/flatpak/exports/share:$XDG_DATA_DIRS"
-export DISPLAY=":0"
-export GDK_BACKEND="wayland"
-export CLUTTER_BACKEND="wayland"
-export WAYLAND_DISPLAY=wayland-0
-export WAYLAND_DISPLAY_LOW_DENSITY=wayland-1
-export EGL_PLATFORM=wayland
-
-	#if [ -f "$CHARD_ROOT/.chard_stage3_preload" ]; then
-	#    source "$CHARD_ROOT/.chard_stage3_preload"
-	#else
-	#    source "$CHARD_ROOT/.chard.preload"
-	#fi
-
-    echo "[*] Running '$*' inside Chard environment..."
-    env \
-	ROOT="$ROOT" \
-        PORTAGE_CONFIGROOT="$PORTAGE_CONFIGROOT" \
-        PORTAGE_TMPDIR="$PORTAGE_TMPDIR" \
-        DISTDIR="$DISTDIR" \
-        PKGDIR="$PKGDIR" \
-        PATH="$PATH" \
-        LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
-        SANDBOX="$SANDBOX" \
-        FEATURES="$FEATURES" \
-        USE="$USE" \
-        PYTHON_TARGETS="$PYTHON_TARGETS" \
-        PYTHON_SINGLE_TARGET="$PYTHON_SINGLE_TARGET" \
-        PYTHONPATH="$PYTHONPATH" \
-        HOME="$CHARD_HOME" \
-        "$@"
-}
 
 chard_unmount() { 
     echo
-	sudo stop chard 2>/dev/null
+    if [[ -z "$CHARD_ROOT" || "$CHARD_ROOT" == "/" || ! -d "$CHARD_ROOT" ]]; then
+        echo "${RED}CHARD_ROOT is not set - refusing to unmount.${RESET}"
+        return 1
+    fi
+    if [[ "$CHARD_STOPPED" -eq 0 ]]; then
+        CHARD_STOPPED=1
+        sudo stop chard 2>/dev/null
+        echo "${YELLOW}Unmounting Chard..."${RESET}
+        sleep 2
+        return 1
+    fi
     chard_kill_session
     [[ "$CHARDQUIET" -ne 1 ]] && echo "${YELLOW}Unmounting Chard... ${RESET}"
     sudo umount -l "$CHARD_ROOT/run/cras"   2>/dev/null || true
@@ -596,24 +543,26 @@ chard_log() {
 cmd="$1"; shift || true
 
 case "$cmd" in
-    ""|run)
-        chard_run "$@"
-        ;;
-    help)
+    ""|help)
         CLEANUP_ENABLED=0
         echo
         echo "${GREEN}Chard commands:"
-        echo "  chard <binary> <arguments>    -- to run a command wrapped within /usr/local/chard paths outside of chroot (Not fully supported right now)"
-        echo "  chard root | cr               -- Enter Chard Chroot with Sommelier Xwayland GPU acceleration with OpenGL,Vulkan, GUI, and audio support."
-        echo "  chard reinstall               -- Option 1 for FAST reinstall. Option 2 is a FULL reinstall."
-        echo "  chard uninstall               -- Remove Chard environment and entries"
-        echo "  chard categories | chard cat  -- List available Portage categories"
-        echo "  chard chariot or chariot      -- Chard companion tool for setting itself up with a checkpoint system."
-        echo "  chard version                 -- Check for updates"
-        echo "  chard help                    -- Show this help message"
-        echo "${RESET}${CYAN}"
-        echo "Inside Chard Root:"
+echo
+        echo	
         echo
+        echo "                    ${RED}[ ${BOLD}Chard commands: ${RESET}${RED}]${YELLOW}"
+ 		echo
+ 		echo
+        echo "  chard root | cr               -- Enter Chard Chroot with Sommelier Xwayland"
+        echo "  chard safe | cs		-- Enter Chard Safe mode for incomplete/broken installs."
+        echo "${RESET}${GREEN}"
+        echo "  chard reinstall               -- Option 1 for quick reinstall. Option 2 is a full reinstall. Option 3 to alter startup."
+        echo "  chard uninstall               -- Remove Chard environment and entries"
+        echo "${RESET}${CYAN}"
+        echo "  chariot      			-- Chard's companion tool for setting itself up. Resumes to last checkpoint. "
+        echo "  chard version                 -- Check for updates"
+        echo "${RESET}${BLUE}"
+        echo "  chard help                    -- Show this help message"
         echo "${RESET}"
         echo
         ;;
@@ -785,10 +734,7 @@ case "$cmd" in
             /bin/error_color
             setfacl -Rb /run/chrome/pulse 2>/dev/null
             setfacl -Rb /run/chrome 2>/dev/null
-            # No killall/pkill here: this text is part of the chroot wrapper
-            # command line, so pattern kills would hit the chain itself and
-            # bash then dumps the whole script. chard_kill_session closes the
-            # session processes by PID before the unmount.
+
             exec 2>/dev/null
             #sudo chown -R root:audio /dev/snd 2>/dev/null
             #sudo chown -R root:root /dev/snd/by-path 2>/dev/null
