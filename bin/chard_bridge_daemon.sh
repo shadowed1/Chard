@@ -74,7 +74,7 @@ sync_desktops() {
         local name=$(basename "$df")
 
         if ! diff -q "$df" "$DESKTOPS_DST/$name" > /dev/null 2>&1; then
-            sudo cp "$df" "$DESKTOPS_DST/$name"
+            sudo cp "$df" "$DESKTOPS_DST/$name" 2>/dev/null
             sudo chmod 644 "$DESKTOPS_DST/$name"
             changed=$((changed+1))
         fi
@@ -116,7 +116,7 @@ sync_icons() {
             local dst="$dst_dir/${icon_name}.png"
 
             if [ ! -f "$dst" ] || ! diff -q "$src" "$dst" > /dev/null 2>&1; then
-                sudo cp "$src" "$dst"
+                sudo cp "$src" "$dst" 2>/dev/null
                 count=$((count+1))
             fi
         done
