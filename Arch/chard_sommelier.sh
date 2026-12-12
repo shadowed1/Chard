@@ -90,6 +90,7 @@ fi
         eval "$(dbus-launch --sh-syntax)"
     fi
     cd "$CHARD_HOME"
+    xhost +SI:localuser:$CHARD_USER
     powercontrol-gui 2>/dev/null &
     sleep 0.1
     sudo -E chard_scale daemon 2>/dev/null &
@@ -100,7 +101,7 @@ fi
     sleep 0.1
     chardwire 2>/dev/null &
     sleep 0.1
-    chard_xfce4 xfce4-terminal 2>/dev/null &
+    xfce4-terminal 2>/dev/null &
     sleep 0.1
     chard_launch_daemon 2>/dev/null &
     sleep 0.1
