@@ -930,10 +930,51 @@ case "$cmd" in
 		        sudo chown -E $USER:video /dev/dri/renderD128
 		    fi
 		fi
+		
+		if [[ -z "$XDG_RUNTIME_DIR" ]]; then
+		    if [[ -d /run/chrome ]]; then
+		        XDG_RUNTIME_DIR="/run/chrome/"
+		    else
+		        XDG_RUNTIME_DIR="/run/user/1000/"
+		    fi
+		fi
+		sudo -v 2>/dev/null
+		echo "$XDG_RUNTIME_DIR" | sudo tee "$CHARD_ROOT/.xdg_runtime_dir" >/dev/null
+        chard_volume > /dev/null 2>&1 &
+		chard_shortcut_daemon start 2>/dev/null &
+		chard_timezone_daemon &
+        sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
+        sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
+		sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
+        sudo mount --make-rslave "$CHARD_ROOT"
+		sudo mount --make-rshared "$CHARD_ROOT"
+        sudo mount --bind "$CHARD_ROOT/$CHARD_HOME/bwrap" "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
+        sudo cp /etc/resolv.conf "$CHARD_ROOT/etc/resolv.conf" 2>/dev/null
+        sudo chown root:root "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
+        sudo chmod u+s "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
+        sudo chown root:root "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
+        sudo chmod u+s "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
+
+        # Write our user hash to Chard for preliminary shortcut support
+		U_HASH=""
+		if [ -d /home/.shadow ]; then
+		    U_HASH=$(sudo find /home/.shadow -mindepth 1 -maxdepth 1 -type d \
+		        -regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
+		        -printf '%f\n' 2>/dev/null | head -n1)
+		fi
+		
+		if [ -n "$U_HASH" ]; then
+		    echo "$U_HASH" | sudo tee "$CHARD_ROOT/.chard_hash" > /dev/null
+		else
+		    echo "ERROR: could not determine cryptohome hash" >&2
+		fi
+        
         if [ -f "/home/chronos/user/.bashrc" ]; then
             sudo mountpoint -q "$CHARD_ROOT/run/chrome" || sudo mount --bind /run/chrome "$CHARD_ROOT/run/chrome" 2>/dev/null
-			sudo mountpoint -q "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" || sudo mount --bind "/home/chronos/user/MyFiles/Downloads" "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
+            sudo mountpoint -q "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" || sudo mount --bind "/home/chronos/user/MyFiles/Downloads" "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
             sudo mount -o remount,rw,bind "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
+            $CHARD_ROOT/bin/chard_mount 2>/dev/null
+            $CHARD_ROOT/bin/chard_mtp_mount 2>/dev/null
         else
             sudo mountpoint -q "$CHARD_ROOT/run/user/1000" || sudo mount --bind /run/user/1000 "$CHARD_ROOT/run/user/1000" 2>/dev/null
         fi
@@ -946,6 +987,8 @@ case "$cmd" in
 		    fi
 		fi
 		
+
+
         sudo mountpoint -q "$CHARD_ROOT/run/dbus"   || sudo mount --bind /run/dbus "$CHARD_ROOT/run/dbus" 2>/dev/null
         sudo mountpoint -q "$CHARD_ROOT/run/udev"   || sudo mount --bind /run/udev "$CHARD_ROOT/run/udev" 2>/dev/null
         sudo mountpoint -q "$CHARD_ROOT/dev/dri"    || sudo mount --bind /dev/dri "$CHARD_ROOT/dev/dri" 2>/dev/null
@@ -953,9 +996,33 @@ case "$cmd" in
         
         if [ -f "/home/chronos/user/.bashrc" ]; then
             sudo mountpoint -q "$CHARD_ROOT/run/cras" || sudo mount --bind /run/cras "$CHARD_ROOT/run/cras" 2>/dev/null
+			sudo mount --rbind /usr/bin $CHARD_ROOT/opt/usr/bin
+			sudo mount --make-rslave $CHARD_ROOT/opt/usr/bin
+			sudo mount --rbind /usr/lib64 $CHARD_ROOT/opt/usr/lib64
+			sudo mount --make-rslave $CHARD_ROOT/opt/usr/lib64
+			sudo mount --rbind /lib64 $CHARD_ROOT/opt/lib64
+			sudo mount --make-rslave $CHARD_ROOT/opt/lib64
+			sudo chmod 666 /dev/hidraw* 2>/dev/null
         else
             sudo mountpoint -q "$CHARD_ROOT/run/cras" || sudo mount --bind /run/user/1000/pulse "$CHARD_ROOT/run/cras" 2>/dev/null
         fi
+
+		REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
+
+		if [ -d "$REQUIRED_DIR" ]; then
+		    ARCH="$(uname -m)"
+		    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+		        sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
+		        sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
+		        sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
+		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server &
+		        sleep 1
+		        sudo chmod 666 /run/chrome/virgl_test_server
+		        sudo ss -xlnp | grep virgl
+		    fi
+		fi
+		
+        $CHARD_ROOT/bin/error_color
         
        sudo chroot "$CHARD_ROOT" /bin/bash -c "
             mountpoint -q /proc       || mount -t proc proc /proc             2>/dev/null
@@ -1037,6 +1104,23 @@ case "$cmd" in
 		        sudo chown root:video /dev/dri/renderD128
 		    fi
 		fi
+		chard_mtp_unmount 2>/dev/null
+        sudo rm -f /run/chrome/pulse/native
+        sudo rm -f /run/chrome/pulse/*
+        sudo mkdir -p /run/chrome/pulse
+        sudo -E chown $USER:$USER /run/chrome/pulse
+        sudo chmod 770 /run/chrome/pulse
+        sudo $CHARD_ROOT/bin/killall -9 cras_test_client 2>/dev/null
+        sudo $CHARD_ROOT/bin/killall -9 powercontrol-gui 2>/dev/null
+		sudo $CHARD_ROOT/bin/killall -9 chard_timezone_daemon 2>/dev/null
+		sudo $CHARD_ROOT/bin/killall -9 chard_hidraw 2>/dev/null
+        sudo pkill -f powercontrol-gui 2>/dev/null
+		sudo pkill -f chard_timezone_daemon 2>/dev/null
+		chard_shortcut_daemon stop 2>/dev/null
+		sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
+		sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
+		sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
+        $CHARD_ROOT/bin/color_reset
         ;;
     safe)
         CLEANUP_ENABLED=1
