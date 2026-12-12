@@ -885,8 +885,8 @@ case "$cmd" in
         '
         $CHARD_ROOT/bin/error_color
         sudo $CHARD_ROOT/bin/killall -9 chard_volume 2>/dev/null
-        chard_unmount 2>/dev/null
-        chard_mtp_unmount 2>/dev/null
+        $CHARD_ROOT/chard_unmount 2>/dev/null
+        $CHARD_ROOT/chard_mtp_unmount 2>/dev/null
         sudo rm -f /run/chrome/pulse/native
         sudo rm -f /run/chrome/pulse/*
         sudo mkdir -p /run/chrome/pulse
@@ -898,7 +898,7 @@ case "$cmd" in
 		sudo $CHARD_ROOT/bin/killall -9 chard_hidraw 2>/dev/null
         sudo pkill -f powercontrol-gui 2>/dev/null
 		sudo pkill -f chard_timezone_daemon 2>/dev/null
-		chard_shortcut_daemon stop 2>/dev/null
+		$CHARD_ROOT/bin/chard_shortcut_daemon stop 2>/dev/null
 		sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
 		sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
 		sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
@@ -1104,7 +1104,7 @@ case "$cmd" in
 		        sudo chown root:video /dev/dri/renderD128
 		    fi
 		fi
-		chard_mtp_unmount 2>/dev/null
+		$CHARD_ROOT/bin/chard_mtp_unmount 2>/dev/null
         sudo rm -f /run/chrome/pulse/native
         sudo rm -f /run/chrome/pulse/*
         sudo mkdir -p /run/chrome/pulse
