@@ -1,11 +1,8 @@
 #!/bin/bash
-if [ -f /mnt/shared/MyFiles/Downloads/.chard_icons/chard_bridge_daemon ]; then
-    sudo cp /mnt/shared/MyFiles/Downloads/.chard_icons/chard_bridge_daemon /bin/
-    sudo cp /mnt/shared/MyFiles/Downloads/.chard_icons/chard_bridge_daemon.service /etc/systemd/system/
-elif [ -f /mnt/chromeos/MyFiles/Downloads/.chard_icons/chard_bridge_daemon ]; then
-    sudo cp /mnt/chromeos/MyFiles/Downloads/.chard_icons/chard_bridge_daemon /bin/
-    sudo cp /mnt/chromeos/MyFiles/Downloads/.chard_icons/chard_bridge_daemon.service /etc/systemd/system/
-fi
+sudo wget -O /bin/chard_bridge_daemon https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_bridge_daemon.sh
+sudo wget -O /etc/systemd/system/chard_bridge_daemon.service https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_bridge_daemon.service
+sudo chmod +x /bin/chard_bridge_daemon
+sudo chmod +x /etc/systemd/system/chard_bridge_daemon.service
 sudo systemctl daemon-reload
 sudo systemctl enable --now chard_bridge_daemon.service
 sudo chmod +x /bin/chard_bridge_daemon
