@@ -6,19 +6,50 @@ CHARD_HOME=""
 CHARD_USER=""
 # <<< END_CHARD_ROOT_MARKER >>>
 
-if [ ! -d /usr/local/portage ]; then
-    case ":$PATH:" in
-        *":$CHARD_ROOT/usr/bin:"*) ;;
-        *) PATH="$PATH:$CHARD_ROOT/usr/bin" ;;
+## <<< CHARD_ENV <<<
+
+chard_path() {
+    local var="$1" root="${CHARD_ROOT%/}" sub d out="" append=1
+    local sys="/usr/local/bin|/usr/local/lib|/usr/local/lib64|/usr/bin|/usr/lib|/usr/lib64|/bin|/lib|/lib64"
+    local -a parts
+    shift
+
+    [ -n "$root" ] || return 0
+
+    IFS=: read -ra parts <<< "${!var-}"
+    for d in "${parts[@]}"; do
+        [ -n "$d" ] || continue
+        if [[ "|$sys|" != *"|${d%/}|"* ]]; then
+            for sub; do
+                [ "${d%/}" = "$root/$sub" ] && continue 2
+            done
+        fi
+        out="${out:+$out:}$d"
+    done
+
+    case "$root/" in
+        /usr/local/bin/*) append=0 ;;
     esac
 
-    case ":$PATH:" in
-        *":$CHARD_ROOT/bin:"*) ;;
-        *) PATH="$PATH:$CHARD_ROOT/bin" ;;
-    esac
-fi
+    if [ "$append" -eq 1 ]; then
+        if [ "$var" = LD_LIBRARY_PATH ]; then
+            for d in /lib64 /usr/lib64 /lib /usr/lib; do
+                [[ ":$out:" == *":$d:"* ]] || out="${out:+$out:}$d"
+            done
+        fi
 
-export PATH
+        for sub; do
+            [[ "|$sys|" == *"|$root/$sub|"* ]] && continue
+            out="${out:+$out:}$root/$sub"
+        done
+    fi
+
+    printf -v "$var" '%s' "$out"
+}
+chard_path PATH usr/bin bin
+chard_path LD_LIBRARY_PATH usr/lib lib
+unset -f chard_path
+export PATH LD_LIBRARY_PATH
 
 if [ -f "/home/chronos/user/.bashrc" ]; then
     if [ -d "/usr/share/fydeos_shell" ]; then
@@ -38,10 +69,6 @@ fi
 
 [ -f "$CHARD_ROOT/.chard.env" ] && source "$CHARD_ROOT/.chard.env"
 [ -f "$CHARD_ROOT/.chard.logic" ] && source "$CHARD_ROOT/.chard.logic"
-
-#if [ "$IS_CHROMEOS" -eq 1 ]; then
-#    [ -f "$CHARD_ROOT/.chard.preload" ] && source "$CHARD_ROOT/.chard.preload"
-#fi
 
 chard() {
     case "$1" in
