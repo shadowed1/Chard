@@ -1107,73 +1107,116 @@ EOF
 				echo "$CHARD_ROOT" | sudo tee "/usr/local/.chard_install_path" >/dev/null
                 $CHARD_ROOT/bin/chard_shortcut 2>/dev/null
                 echo
-				VERSION_FILE="$CHARD_ROOT/.chard_chrome"
-				if [ -s "$VERSION_FILE" ]; then
-				    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
-				
-				    if [ "$CHROMEOS_VERSION" -lt 106 ]; then
-				        sudo chown -E $USER:video /dev/dri/card0
-				        sudo chown -E $USER:video /dev/dri/renderD128
-				    fi
-				fi
-		        chard_volume > /dev/null 2>&1 &
-				chard_shortcut_daemon start 2>/dev/null &
-				chard_timezone_daemon &
-		        sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
-		        sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
-				sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
-		        sudo mount --make-rslave "$CHARD_ROOT"
-				sudo mount --make-rshared "$CHARD_ROOT"
-		        sudo mount --bind "$CHARD_ROOT/$CHARD_HOME/bwrap" "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
-		        sudo cp /etc/resolv.conf "$CHARD_ROOT/etc/resolv.conf" 2>/dev/null
-		        sudo chown root:root "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
-		        sudo chmod u+s "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
-		        sudo chown root:root "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
-		        sudo chmod u+s "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
+				if [ "$GPU_TYPE" = "asahi" ]; then
+	sudo mkdir -p "$CHARD_ROOT/usr/lib64"
+	sudo cp "/usr/lib64/libvulkan_asahi.so" "$CHARD_ROOT/usr/lib64" 2>/dev/null
+	sudo mkdir -p "$CHARD_ROOT/usr/share/vulkan/icd.d" 2>/dev/null
+	sudo cp "/usr/share/vulkan/icd.d/asahi_icd.aarch64.json" "$CHARD_ROOT/usr/share/vulkan/icd.d" 2>/dev/null
+fi
+
+VERSION_FILE="$CHARD_ROOT/.chard_chrome"
+		if [ -s "$VERSION_FILE" ]; then
+		    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
 		
-		        # Write our user hash to Chard for preliminary shortcut support
-				U_HASH=""
-				if [ -d /home/.shadow ]; then
-				    U_HASH=$(sudo find /home/.shadow -mindepth 1 -maxdepth 1 -type d \
-				        -regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
-				        -printf '%f\n' 2>/dev/null | head -n1)
-				fi
-				
-				if [ -n "$U_HASH" ]; then
-				    echo "$U_HASH" | sudo tee "$CHARD_ROOT/.chard_hash" > /dev/null
-				else
-				    echo "ERROR: could not determine cryptohome hash" >&2
-				fi
-		        
-		        if [ -f "/home/chronos/user/.bashrc" ]; then
-		            sudo mountpoint -q "$CHARD_ROOT/run/chrome" || sudo mount --bind /run/chrome "$CHARD_ROOT/run/chrome" 2>/dev/null
-		            sudo mountpoint -q "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" || sudo mount --bind "/home/chronos/user/MyFiles/Downloads" "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
-		            sudo mount -o remount,rw,bind "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
-		            $CHARD_ROOT/bin/chard_mount 2>/dev/null
-		            $CHARD_ROOT/bin/chard_mtp_mount 2>/dev/null
-		        else
-		            sudo mountpoint -q "$CHARD_ROOT/run/user/1000" || sudo mount --bind /run/user/1000 "$CHARD_ROOT/run/user/1000" 2>/dev/null
-		        fi
+		    #if [ "$CHROMEOS_VERSION" -lt 106 ]; then
+		        sudo chown -R $USER:video /dev/dri/card0
+		        sudo chown -R $USER:video /dev/dri/renderD128
+		    #fi
+		fi
+
 		
-				if [ -s "$VERSION_FILE" ]; then
-				    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
-				    if [ "$CHROMEOS_VERSION" -le 103 ]; then
-				        sudo mountpoint -q "$CHARD_ROOT/dev"  || sudo mount --bind /dev  "$CHARD_ROOT/dev"  2>/dev/null
-				        sudo mountpoint -q "$CHARD_ROOT/proc" || sudo mount --bind /proc "$CHARD_ROOT/proc" 2>/dev/null
-				    fi
-				fi
-				
-		        sudo mountpoint -q "$CHARD_ROOT/run/dbus"   || sudo mount --bind /run/dbus "$CHARD_ROOT/run/dbus" 2>/dev/null
-		        sudo mountpoint -q "$CHARD_ROOT/run/udev"   || sudo mount --bind /run/udev "$CHARD_ROOT/run/udev" 2>/dev/null
-		        sudo mountpoint -q "$CHARD_ROOT/dev/dri"    || sudo mount --bind /dev/dri "$CHARD_ROOT/dev/dri" 2>/dev/null
-		        sudo mountpoint -q "$CHARD_ROOT/dev/input"  || sudo mount --bind /dev/input "$CHARD_ROOT/dev/input" 2>/dev/null
-		        
-		        if [ -f "/home/chronos/user/.bashrc" ]; then
-		            sudo mountpoint -q "$CHARD_ROOT/run/cras" || sudo mount --bind /run/cras "$CHARD_ROOT/run/cras" 2>/dev/null
-		        else
-		            sudo mountpoint -q "$CHARD_ROOT/run/cras" || sudo mount --bind /run/user/1000/pulse "$CHARD_ROOT/run/cras" 2>/dev/null
-		        fi
-		        $CHARD_ROOT/bin/error_color
+		# Write our user hash to Chard for preliminary shortcut support
+		U_HASH=""
+		if [ -d /home/.shadow ]; then
+		    U_HASH=$(sudo find /home/.shadow -mindepth 1 -maxdepth 1 -type d \
+		        -regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
+		        -printf '%f\n' 2>/dev/null | head -n1)
+		fi
+		
+		if [ -n "$U_HASH" ]; then
+		    echo "$U_HASH" | sudo tee "$CHARD_ROOT/.chard_hash" > /dev/null
+		fi
+		
+		if [[ -z "$XDG_RUNTIME_DIR" ]]; then
+		    if [[ -d /run/chrome ]]; then
+		        XDG_RUNTIME_DIR="/run/chrome/"
+		    else
+		        XDG_RUNTIME_DIR="/run/user/1000/"
+		    fi
+		fi
+
+		echo "$XDG_RUNTIME_DIR" | sudo tee "$CHARD_ROOT/.xdg_runtime_dir" >/dev/null
+		sudo -v 2>/dev/null
+		sudo chown 1000:1000 "$CHARD_ROOT/$CHARD_HOME/.local/share/recently-used.xbel" 2>/dev/null
+        sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
+        sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
+		sudo cp /etc/resolv.conf "$CHARD_ROOT/etc/resolv.conf" 2>/dev/null
+        sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
+        sudo mount --make-rslave "$CHARD_ROOT"
+        sudo mount --bind "$CHARD_ROOT/$CHARD_HOME/bwrap" "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
+        sudo chown root:root "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
+        sudo chmod u+s "$CHARD_ROOT/usr/bin/bwrap" 2>/dev/null
+        sudo chown root:root "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
+        sudo chmod u+s "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
+        
+        if [ -f "/home/chronos/user/.bashrc" ]; then
+            sudo mountpoint -q "$CHARD_ROOT/run/chrome" || sudo mount --bind /run/chrome "$CHARD_ROOT/run/chrome" 2>/dev/null
+			sudo umount -l "$CHARD_ROOT/run/chrome/gvfs" 2>/dev/null || true
+			sudo umount -l "$CHARD_ROOT/run/chrome/doc" 2>/dev/null || true
+            sudo mountpoint -q "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" || sudo mount --bind "/home/chronos/user/MyFiles/Downloads" "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
+            sudo mount -o remount,rw,bind "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null
+			# Thanks to i-am-days for finding this. Run:
+		    echo "${GREEN}Enabling Game Mode: ${DIM}"
+		    dbus-send --system --print-reply --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:1 2>/dev/null
+		    echo "${RESET}"
+			sudo chmod 666 /dev/hidraw* 2>/dev/null
+        else
+            sudo mountpoint -q "$CHARD_ROOT/run/user/1000" || sudo mount --bind /run/user/1000 "$CHARD_ROOT/run/user/1000" 2>/dev/null
+        fi
+		
+        if [ -s "$VERSION_FILE" ]; then
+		    CHROMEOS_VERSION="$(cat "$VERSION_FILE" 2>/dev/null)"
+		    if [ "$CHROMEOS_VERSION" -le 103 ]; then
+		        sudo mountpoint -q "$CHARD_ROOT/dev"  || sudo mount --bind /dev  "$CHARD_ROOT/dev"  2>/dev/null
+		        sudo mountpoint -q "$CHARD_ROOT/proc" || sudo mount --bind /proc "$CHARD_ROOT/proc" 2>/dev/null
+		    fi
+		fi
+
+        sudo mountpoint -q "$CHARD_ROOT/run/dbus"   || sudo mount --bind /run/dbus "$CHARD_ROOT/run/dbus" 2>/dev/null
+        sudo mountpoint -q "$CHARD_ROOT/run/udev"   || sudo mount --bind /run/udev "$CHARD_ROOT/run/udev" 2>/dev/null
+        sudo mountpoint -q "$CHARD_ROOT/dev/dri"    || sudo mount --bind /dev/dri "$CHARD_ROOT/dev/dri" 2>/dev/null
+        sudo mountpoint -q "$CHARD_ROOT/dev/input"  || sudo mount --bind /dev/input "$CHARD_ROOT/dev/input" 2>/dev/null
+        
+        if [ -f "/home/chronos/user/.bashrc" ]; then
+            sudo mountpoint -q "$CHARD_ROOT/run/cras" || sudo mount --bind /run/cras "$CHARD_ROOT/run/cras" 2>/dev/null
+            sudo mount --rbind /usr/bin $CHARD_ROOT/opt/usr/bin 2>/dev/null
+			sudo mount --make-rslave $CHARD_ROOT/opt/usr/bin 2>/dev/null
+			sudo mount --rbind /usr/lib64 $CHARD_ROOT/opt/usr/lib64 2>/dev/null
+			sudo mount --make-rslave $CHARD_ROOT/opt/usr/lib64 2>/dev/null
+			sudo mount --rbind /lib64 $CHARD_ROOT/opt/lib64 2>/dev/null
+			sudo mount --make-rslave $CHARD_ROOT/opt/lib64 2>/dev/null
+			sudo mount --rbind /run $CHARD_ROOT/run 2>/dev/null
+			sudo mount --make-rslave $CHARD_ROOT/run 2>/dev/null
+        else
+            sudo mountpoint -q "$CHARD_ROOT/run/cras" || sudo mount --bind /run/user/1000/pulse "$CHARD_ROOT/run/cras" 2>/dev/null
+        fi
+
+		REQUIRED_DIR="/home/chronos/user/MyFiles/Downloads"
+
+		if [ -d "$REQUIRED_DIR" ]; then
+		    ARCH="$(uname -m)"
+		    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then
+		        sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
+		        sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
+		        sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
+		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server &
+		        sleep 1
+		        sudo chmod 666 /run/chrome/virgl_test_server
+		        sudo ss -xlnp | grep virgl
+		    fi
+		fi
+		
+        $CHARD_ROOT/bin/error_color
 		        sudo chroot "$CHARD_ROOT" /bin/bash -c '
 		        
 		            mountpoint -q /proc       || mount -t proc proc /proc             2>/dev/null
@@ -1235,6 +1278,7 @@ EOF
 						sudo /bin/chard_browser 2>/dev/null
 						sudo /bin/chard_downgrade_bwrap_flatpak 2>/dev/null
 						sudo /bin/chard_virtio 2>/dev/null
+						sudo /bin/vulkan_for_mali 2>/dev/null
 		            "
 		            /bin/error_color
 		            setfacl -Rb /run/chrome/pulse 2>/dev/null
