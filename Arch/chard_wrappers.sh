@@ -564,8 +564,39 @@ if [[ "$CMD" == "run" ]]; then
 fi
 
 
+DISABLE_VK_APPS=(
+  com.moonlight_stream.Moonlight
+)
+USE_X11_APPS=(
+  com.moonlight_stream.Moonlight
+)
+DISABLE_VK=0
+USE_X11=0
+if [[ "$CMD" == "run" ]]; then
+    for arg in "$@"; do
+        for app in "${DISABLE_VK_APPS[@]}"; do
+            if [[ "$arg" == "$app" ]]; then
+                DISABLE_VK=1
+            fi
+        done
+        for app in "${USE_X11_APPS[@]}"; do
+            if [[ "$arg" == "$app" ]]; then
+                USE_X11=1
+            fi
+        done
+    done
+fi
+
+if [[ "$DISABLE_VK" == "1" ]]; then
+    unset VK_DRIVER_FILES VK_ICD_FILENAMES VK_ADD_IMPLICIT_LAYER_PATH VN_DEBUG VTEST_SOCKET_NAME MALI_ZINK_KOPPER_WAYLAND
+fi
+
+if [[ "$USE_X11" == "1" ]]; then
+    unset EGL_PLATFORM
+fi
+
 VK_ARGS=()
-if [[ "$CMD" == "run" && "$ARCH" = "aarch64" && "${CHARD_VK:-1}" = "1" && -f "$ICD_JSON" ]]; then
+if [[ "$CMD" == "run" && "$ARCH" = "aarch64" && "${CHARD_VK:-1}" = "1" && "$DISABLE_VK" == "0" && -f "$ICD_JSON" ]]; then
     MALI_SB="$HOME/.local/share/mali-native"
     if [ ! -f "$MALI_SB/.synced" ] || [ "$ICD_JSON" -nt "$MALI_SB/.synced" ]; then
         mkdir -p "$MALI_SB"
@@ -586,18 +617,41 @@ if [[ "$CMD" == "run" ]]; then
     if [ "$ARCH" = "aarch64" ]; then
         SW_ARGS=()
         [ ${#VK_ARGS[@]} -eq 0 ] && SW_ARGS=("--env=PLVK_ALLOW_SOFTWARE=1")
-        FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
-            "--device=dri" \
-            "${VK_ARGS[@]}" \
-            "${SW_ARGS[@]}" \
-            "--env=WAYLAND_DISPLAY=wayland-0" \
-            "--env=QT_QPA_PLATFORM=wayland" \
-            "--env=DISPLAY=${DISPLAY:-:0}" \
-            "--env=XAUTHORITY=$XAUTHORITY" \
-            "--env=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME}" \
-            "--env=LIBVA_DISPLAY=drm" \
-            "--env=MESA_LOADER_DRIVER_OVERRIDE=${MESA_LOADER_DRIVER_OVERRIDE}" \
-            "${FINAL_ARGS[@]:1}")
+        if [[ "$USE_X11" == "1" ]]; then
+            FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
+                "--device=dri" \
+                "${VK_ARGS[@]}" \
+                "${SW_ARGS[@]}" \
+                "--nosocket=wayland" \
+                "--socket=x11" \
+                "--env=WAYLAND_DISPLAY=" \
+                "--env=QT_QPA_PLATFORM=xcb" \
+                "--env=GDK_BACKEND=x11" \
+                "--env=SDL_VIDEODRIVER=x11" \
+                "--env=SDL_VIDEO_DRIVER=x11" \
+                "--env=SDL_RENDER_DRIVER=software" \
+                "--env=PLVK_ALLOW_SOFTWARE=0" \
+                "--env=EGL_PLATFORM=" \
+                "--env=DISPLAY=${DISPLAY:-:0}" \
+                "--env=XAUTHORITY=$XAUTHORITY" \
+                "--env=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME}" \
+                "--env=LIBVA_DISPLAY=drm" \
+                "--env=MESA_LOADER_DRIVER_OVERRIDE=${MESA_LOADER_DRIVER_OVERRIDE}" \
+                "${FINAL_ARGS[@]:1}")
+        else
+            FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
+                "--device=dri" \
+                "${VK_ARGS[@]}" \
+                "${SW_ARGS[@]}" \
+                "--env=WAYLAND_DISPLAY=wayland-0" \
+                "--env=QT_QPA_PLATFORM=wayland" \
+                "--env=DISPLAY=${DISPLAY:-:0}" \
+                "--env=XAUTHORITY=$XAUTHORITY" \
+                "--env=LIBVA_DRIVER_NAME=${LIBVA_DRIVER_NAME}" \
+                "--env=LIBVA_DISPLAY=drm" \
+                "--env=MESA_LOADER_DRIVER_OVERRIDE=${MESA_LOADER_DRIVER_OVERRIDE}" \
+                "${FINAL_ARGS[@]:1}")
+        fi
     else
         FINAL_ARGS=("${FINAL_ARGS[@]:0:1}" \
             "--device=dri" \
