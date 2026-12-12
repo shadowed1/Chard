@@ -132,7 +132,12 @@ unique_join() {
 }
 
 export PATH="$(unique_join "${PATHS_TO_ADD[@]}" "$PATH")"
-export LD_LIBRARY_PATH="$(unique_join "${LIBS_TO_ADD[@]}" "$LD_LIBRARY_PATH")"
+# Unset LD_LIBRARY_PATH for anything not ARM64
+if [[ "$(uname -m)" == "aarch64" || "$(uname -m)" == "arm64" ]]; then
+    export LD_LIBRARY_PATH="$(unique_join "${LIBS_TO_ADD[@]}" "$LD_LIBRARY_PATH")"
+else
+    unset LD_LIBRARY_PATH
+fi
 export MAGIC="$ROOT/usr/share/file/misc/magic.mgc"
 export GIT_TEMPLATE_DIR="$ROOT/usr/share/git-core/templates"
 export CPPFLAGS="-I$ROOT/usr/include"
