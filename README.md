@@ -425,7 +425,7 @@ Improved wrappers and added VA-API support. Added Flatpak app icon and launch su
 - 0.51: `ARM64 Virtio GPU Acceleration enabled! Thanks to days for fixing this and showing how it is done! Thanks to krousseau19 and Days for enabling Vulkan GPU acceleration for ARM64! Thanks krousseau19 for making the Vulkan installer.  Adding $CROSD variable (ChromeOS Downloads path for convenience).
 Added Meteor Lake support! Added generic controller support thanks to LolWRLD. Added rudimentary high refresh rate support.
 Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced Chard cleanup on exit to ensure all Chard apps close. Added support to copy files from ChromeOS to Chard via GUI apps. Enhanced chard_scale to update in real-time. Updated charon to now support Crostini for tridirectional communication. Removed chard_run logic in Chard Arch. Improved help commands with Chard Arch.` <br><br>
-
+- 0.52: `Enhanced chariot and reinstall mount logic. Added AppImage LD_LIBRARY_PATH logic using magic byte detection. Thanks to i-am-days for this idea.`
 ### Acknowledgements - This project would not exist without the help and support from the ChromeOS community.
 
 - *Google* - Ending official Steam support gave me motivation to learn to run Linux apps inside ChromeOS.
