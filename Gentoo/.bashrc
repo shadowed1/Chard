@@ -474,7 +474,6 @@ flatpak() {
 }
 
 # ELF magic AppImage detection to drop LD_LIBRARY_PATH and re-source .bashrc after it closes. Thanks to i-am-days for this idea! 
-# Run AppImages (by ELF magic) without LD_LIBRARY_PATH, restore at next prompt
 _appimage_pre() {
   [[ -n ${LD_LIBRARY_PATH+x} ]] || return 0
   local re='^("[^"]*"|'\''[^'\'']*'\''|([^[:space:]\\;|&<>]|\\.)+)' w
