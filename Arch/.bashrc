@@ -145,15 +145,8 @@ export XDG_DATA_DIRS="$ROOT/usr/local/flatpak-1.16.3/var/lib/flatpak/exports/sha
 export DISPLAY=":0"
 export GDK_BACKEND="wayland"
 export CLUTTER_BACKEND="wayland"
-shopt -s nullglob
-wayland_sockets=("$XDG_RUNTIME_DIR"/wayland-*)
-shopt -u nullglob
-
-if [[ ${#wayland_sockets[@]} -eq 0 ]]; then
-    export WAYLAND_DISPLAY=wayland-0
-fi
-
-# export WAYLAND_DISPLAY_LOW_DENSITY=wayland-1
+export WAYLAND_DISPLAY=wayland-0
+export WAYLAND_DISPLAY_LOW_DENSITY=wayland-1
 export EGL_PLATFORM=wayland
 
 ARCH="$(uname -m)"
