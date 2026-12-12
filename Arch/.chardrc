@@ -64,6 +64,8 @@ alias autoclicker='sudo -E $CHARD_ROOT/bin/autoclicker'
 alias chard_log='sudo cp $CHARD_ROOT/$CHARD_HOME/chariot.log ~/MyFiles/Downloads/ 2>/dev/null'
 alias charon_daemon='sudo $CR/bin/charon_daemon'
 alias chard_startup='$CHARD_ROOT/bin/chard_startup'
+alias chard_mount='$CHARD_ROOT/bin/chard_mount'
+alias chard_unmount='$CHARD_ROOT/bin/chard_unmount'
 CR="$CHARD_ROOT"
 
 # <<< END CHARD_ENV <<<
