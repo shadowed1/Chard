@@ -1347,6 +1347,27 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
                         sudo rm /tmp/virtm.c 2>/dev/null
                         sudo rm /tmp/autoclicker.c 2>/dev/null
 						sudo /bin/chard_wrappers 2>/dev/null
+						unalias xfce4-about 2>/dev/null
+						unalias xfce4-accessibility-settings 2>/dev/null
+						unalias xfce4-appearance-settings 2>/dev/null
+						unalias xfce4-appfinder 2>/dev/null
+						unalias xfce4-color-settings 2>/dev/null
+						unalias xfce4-display-settings 2>/dev/null
+						unalias xfce4-find-cursor 2>/dev/null
+						unalias xfce4-keyboard-settings 2>/dev/null
+						unalias xfce4-kiosk-query 2>/dev/null
+						unalias xfce4-mime-helper 2>/dev/null
+						unalias xfce4-mime-settings 2>/dev/null
+						unalias xfce4-mouse-settings 2>/dev/null
+						unalias xfce4-panel 2>/dev/null
+						unalias xfce4-popup-applicationsmenu 2>/dev/null
+						unalias xfce4-session-logout 2>/dev/null
+						unalias xfce4-session-settings 2>/dev/null
+						unalias xfce4-settings-editor 2>/dev/null
+						unalias xfce4-settings-manager 2>/dev/null
+						unalias xfce4-taskmanager 2>/dev/null
+						unalias xfce4-terminal 2>/dev/null
+						unalias powercontrol-gui 2>/dev/null
 						chard_virtio 2>/dev/null
 						chard_svg 2>/dev/null
 						sudo pacman -S --noconfirm libva-utils 2>/dev/null
