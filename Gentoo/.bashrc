@@ -473,6 +473,34 @@ flatpak() {
     command flatpak "$@"
 }
 
+# ELF magic AppImage detection to drop LD_LIBRARY_PATH and re-source .bashrc after it closes. Thanks to i-am-days for this idea! 
+_appimage_pre() {
+  [[ -n ${LD_LIBRARY_PATH+x} ]] || return 0
+  local re='^("[^"]*"|'\''[^'\'']*'\''|([^[:space:]\\;|&<>]|\\.)+)' w
+  [[ $BASH_COMMAND =~ $re ]] || return 0
+  w=${BASH_REMATCH[1]}
+  case $w in
+    \"*\"|\'*\') w=${w:1:${#w}-2} ;;
+    *) w=${w//\\/} ;;
+  esac
+  [[ $w == "~/"* ]] && w=$HOME/${w:2}
+  if [[ $w != */* ]]; then
+    [[ $(type -t -- "$w") == file ]] || return 0
+    w=$(type -P -- "$w")
+  fi
+  [[ -f $w && -r $w ]] || return 0
+  [[ $(od -An -tx1 -j8 -N3 -- "$w" 2>/dev/null) == " 41 49 0"[12] ]] || return 0
+  _appimage_saved=$LD_LIBRARY_PATH
+  unset LD_LIBRARY_PATH
+}
+_appimage_post() {
+  [[ -n ${_appimage_saved+x} ]] || return 0
+  export LD_LIBRARY_PATH=$_appimage_saved
+  unset _appimage_saved
+}
+trap '_appimage_pre' DEBUG
+PROMPT_COMMAND="_appimage_post${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+
 export EDITOR=gedit
 export FILEMANAGER=thunar
 printf "y\n" | xdg-mime default thunar.desktop inode/directory 2>/dev/null
