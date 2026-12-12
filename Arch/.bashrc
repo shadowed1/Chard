@@ -448,13 +448,21 @@ _appimage_pre() {
   _appimage_saved=$LD_LIBRARY_PATH
   unset LD_LIBRARY_PATH
 }
+
 _appimage_post() {
-  [[ -n ${_appimage_saved+x} ]] || return 0
-  export LD_LIBRARY_PATH=$_appimage_saved
-  unset _appimage_saved
+  local rc=$?
+  if [[ -n ${_appimage_saved+x} ]]; then
+    export LD_LIBRARY_PATH=$_appimage_saved
+    unset _appimage_saved
+  fi
+  return "$rc"
 }
-trap '_appimage_pre' DEBUG
-PROMPT_COMMAND="_appimage_post${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+
+if [[ $- == *i* ]]; then
+  trap '_appimage_pre' DEBUG
+  [[ ${PROMPT_COMMAND[*]} == *_appimage_post* ]] ||
+    PROMPT_COMMAND="_appimage_post${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+fi
 
 export EDITOR=gedit
 source "$HOME/.${USER}rc"
