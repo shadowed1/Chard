@@ -1,5 +1,5 @@
 #!/bin/bash
-# chard_svg
+# shadowed1
 
 # chard_svg            everything
 # chard_svg steam      Steam library only
@@ -252,7 +252,7 @@ fi
 
 if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
     echo
-    echo "${CYAN}${BOLD}Steam library pass${RESET}"
+    echo "${CYAN}${BOLD}Steam games read:${RESET}"
 
     STEAM="$HOME/.local/share/Steam"
     [ -d "$STEAM/steamapps" ] || STEAM="$HOME/.steam/steam"
@@ -280,44 +280,27 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
             icon="steam_icon_$appid"
             cdir="$STEAM/appcache/librarycache/$appid"
 
-            src=""
-            for f in logo.png library_600x900.jpg header.jpg library_hero.jpg; do
-                if [ -f "$cdir/$f" ] && [ "$(stat -c%s "$cdir/$f")" -gt 2000 ]; then
-                    src="$cdir/$f"
-                    break
-                fi
-            done
-
-            if [ -n "$src" ]; then
-                if [ "$HAS_PIL" = "1" ]; then
-                    python3 - "$src" "$USER_ICONS" "$icon" "$SIZES" <<'PY'
-import sys, os
-from PIL import Image
-src, icons, icon, sizes = sys.argv[1], sys.argv[2], sys.argv[3], [int(x) for x in sys.argv[4].split()]
-im = Image.open(src).convert("RGBA")
-w, h = im.size
-if w != h:
-    side = max(w, h)
-    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
-    canvas.paste(im, ((side - w) // 2, (side - h) // 2))
-    im = canvas
-for s in sizes:
-    out = os.path.join(icons, f"{s}x{s}", "apps", icon + ".png")
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    im.resize((s, s), Image.LANCZOS).save(out)
-PY
-                else
-                    for s in $SIZES; do
-                        dest="$USER_ICONS/${s}x${s}/apps/$icon.png"
-                        mkdir -p "$(dirname "$dest")"
-                        cp "$src" "$dest"
+            if ! command -v chard_steam_icons >/dev/null 2>&1; then
+                have=$(ls "$USER_ICONS/128x128/apps/$icon.png" 2>/dev/null)
+                if [ -z "$have" ]; then
+                    src=""
+                    for f in library_600x900.jpg header.jpg library_hero.jpg logo.png; do
+                        if [ -f "$cdir/$f" ] && [ "$(stat -c%s "$cdir/$f")" -gt 2000 ]; then
+                            src="$cdir/$f"
+                            break
+                        fi
                     done
+                    if [ -n "$src" ]; then
+                        for s in $SIZES; do
+                            dest="$USER_ICONS/${s}x${s}/apps/$icon.png"
+                            mkdir -p "$(dirname "$dest")"
+                            cp "$src" "$dest"
+                        done
+                    fi
                 fi
-                stage_set "$icon"
-                printf "  ${GREEN}%-42s${RESET} ${BLUE}%s${RESET} icon: %s\n" "$gname" "$appid" "$(basename "$src")"
-            else
-                printf "  ${YELLOW}%-42s${RESET} ${BLUE}%s${RESET} no cached art\n" "$gname" "$appid"
             fi
+            stage_set "$icon"
+            printf "  ${GREEN}%-42s${RESET} ${BLUE}%s${RESET} icon: %s\n" "$gname" "$appid" "$icon"
 
             wmclass=$(awk -F'\t' -v a="$appid" '$1==a {print $2; exit}' \
                        "$STEAM_IDS" 2>/dev/null)
