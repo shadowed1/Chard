@@ -104,10 +104,10 @@ fi
     sleep 0.1
     chard_launch_daemon 2>/dev/null &
     sleep 0.1
-    chard_sudo 2>/dev/null &
-    sleep 0.1
-    chard_hidraw 2>/dev/null &
-    sleep 0.1
+    #chard_sudo 2>/dev/null &
+    #sleep 0.1
+    #chard_hidraw 2>/dev/null &
+    #sleep 0.1
     color_reset 2>/dev/null &
     sleep 0.1
     exec 2>&1
