@@ -260,6 +260,10 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
     if [ -d "$STEAM/steamapps" ]; then
         USER_APPS="$HOME/.local/share/applications"
         USER_ICONS="$HOME/.local/share/icons/hicolor"
+        STEAM_IDS="$SHARED/.chard_icons/.chard_steam_wmclass"
+        if command -v chard_steam_icons >/dev/null 2>&1; then
+            chard_steam_icons --quiet >/dev/null 2>&1
+        fi
         mkdir -p "$USER_APPS"
         for s in $SIZES; do mkdir -p "$USER_ICONS/${s}x${s}/apps"; done
 
@@ -315,6 +319,10 @@ PY
                 printf "  ${YELLOW}%-42s${RESET} ${BLUE}%s${RESET} no cached art\n" "$gname" "$appid"
             fi
 
+            wmclass=$(awk -F'\t' -v a="$appid" '$1==a {print $2; exit}' \
+                       "$STEAM_IDS" 2>/dev/null)
+            [ -z "$wmclass" ] && wmclass="steam_app_$appid"
+
             desktop="$USER_APPS/${gname}.desktop"
             if [ ! -f "$desktop" ]; then
                 cat > "$desktop" << ENTRY
@@ -326,10 +334,17 @@ Exec=chard_steam steam://rungameid/$appid
 Icon=$icon
 Terminal=false
 Categories=Game;
-StartupWMClass=steam
+StartupWMClass=$wmclass
 ENTRY
                 steam_done=$((steam_done + 1))
                 printf "  ${MAGENTA}created shortcut:${RESET} ${BOLD}%s${RESET}\n" "$gname"
+            elif ! grep -q "^StartupWMClass=$wmclass$" "$desktop"; then
+                if grep -q '^StartupWMClass=' "$desktop"; then
+                    sed -i "s/^StartupWMClass=.*/StartupWMClass=$wmclass/" "$desktop"
+                else
+                    printf "StartupWMClass=%s\n" "$wmclass" >> "$desktop"
+                fi
+                printf "  ${YELLOW}%-42s${RESET} ${BLUE}StartupWMClass -> %s${RESET}\n" "$gname" "$wmclass"
             fi
         done
     else
