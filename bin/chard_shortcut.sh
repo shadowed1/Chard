@@ -9,7 +9,6 @@
 # chard_shortcut clean      -> remove every Chard stub + icon dir
 # chard_shortcut force      -> sync, overwriting files that already exist
 
-
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -67,8 +66,16 @@ write_if_absent() {
 }
 
 files_match() {
-    local a="$1" b="$2"
+    # Binary-safe comparison: command substitution drops NUL bytes, so two PNGs
+    # differing only in a NUL would look identical and never be refreshed.
+    local a="$1" b="$2" ha hb
     [ -f "$a" ] && [ -f "$b" ] || return 1
+    if command -v md5sum >/dev/null 2>&1; then
+        ha=$(md5sum "$a" 2>/dev/null); ha=${ha%% *}
+        hb=$(md5sum "$b" 2>/dev/null); hb=${hb%% *}
+        [ "$ha" = "$hb" ] && return 0
+        return 1
+    fi
     [ "$(cat "$a")" = "$(cat "$b")" ]
 }
 
@@ -80,6 +87,36 @@ sync_icon() {
     fi
     sudo cp "$src" "$dest" && sudo chmod 644 "$dest"
     return 0
+}
+
+# md5 of the staged icon we would install; one hash instead of eight compares.
+icon_signature() {
+    local dir="$1" size
+    for size in 256 128 96 64; do
+        [ -f "$dir/$size.png" ] && { md5sum "$dir/$size.png" | cut -d' ' -f1; return; }
+    done
+    echo none
+}
+
+steam_icon_gap() {
+    local missing=0 icon
+    [ -f "$SHARED/.chard_registry" ] || return 0
+    while IFS='' read -r line; do
+        icon=$(echo "$line" | cut -f4)
+        case "$icon" in steam*) ;; *) continue ;; esac
+        [ -f "$SHARED/icons_src/$icon/128.png" ] || missing=$((missing + 1))
+    done < "$SHARED/.chard_registry"
+    echo "$missing"
+}
+
+build_steam_icons() {
+    [ "${CHARD_AUTO_ICONS:-1}" = "1" ] || return 0
+    [ -f "$CHARD_ROOT/bin/chard_steam_icons" ] || return 0
+    gap=$(steam_icon_gap)
+    [ "$gap" = "0" ] && return 0
+    echo "  ${YELLOW}building $gap missing Steam icon set(s) inside Chard${RESET}"
+    timeout 180 nice -n 19 sudo chroot "$CHARD_ROOT" /bin/bash -c \
+        'HOME=/home/chronos PATH=/bin:/usr/bin /bin/chard_steam_icons --quiet'
 }
 
 replace_if_changed() {
@@ -267,6 +304,22 @@ install_icons() {
     mkdir -p "$shared_icon_dir"
 
     local new=0 present=0 best_src=""
+    local sig stamp want
+    want=$(echo $ICON_SIZES | wc -w)
+    sig=$(icon_signature "$staged_dir")
+    stamp="$SHARED/.icon_stamp/$app_id"
+
+    cached=0
+    for size in $ICON_SIZES; do
+        exists_root "$icon_dir/$size.png" && cached=$((cached + 1))
+    done
+    if [ "$FORCE" != "1" ] && [ "$sig" != "none" ] && [ -f "$stamp" ] &&
+       [ "$(cat "$stamp")" = "$sig" ] && [ "$cached" = "$want" ] &&
+       files_match "$staged_dir/128.png" "$icon_dir/128.png" &&
+       [ -f "$CHRONOS_USER_DIR/crostini.icons/$app_id/icon_100p.png" ]; then
+        echo "0 $cached"
+        return
+    fi
 
     if [ -d "$staged_dir" ]; then
         for size in $ICON_SIZES; do
@@ -332,6 +385,10 @@ install_icons() {
     fi
 
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
+    if [ "$sig" != "none" ]; then
+        mkdir -p "$SHARED/.icon_stamp" 2>/dev/null
+        echo "$sig" > "$stamp" 2>/dev/null
+    fi
     echo "$new $present"
 }
 
@@ -341,7 +398,8 @@ generate_app_id() {
         tr '0123456789ABCDEF' 'abcdefghijklmnop'
 }
 
-mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons"
+mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons" "$SHARED/.icon_stamp"
+build_steam_icons
 
 LOCK_DIR="$SHARED/.sync.lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
