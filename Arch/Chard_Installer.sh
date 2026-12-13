@@ -935,6 +935,7 @@ FILES=(
 	"bin/vulkan_for_mali.sh|$CHARD_ROOT/bin/vulkan_for_mali|1"
 	"bin/chard_gpu_sr_setup.sh|$CHARD_ROOT/bin/chard_gpu_sr_setup|1"
 	"bin/chard_modetest.sh|$CHARD_ROOT/bin/chard_modetest|1"
+	"bin/chard_steam_icons.py|$CHARD_ROOT/bin/chard_steam_icons|1"
 	
 )
 
