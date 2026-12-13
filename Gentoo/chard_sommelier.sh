@@ -335,7 +335,6 @@ SOMMELIER=(
     --sd-notify=READY=1
     --allow-xwayland-emulate-screen-pos-size
     --only-client-can-exit-fullscreen
-    --application-id-x11-property=STEAM_GAME
     --application-id=org.chromium.arc.session.1
     --accelerators="$ACCELERATORS"
     --windowed-accelerators="$WINDOWED_ACCELERATORS"
