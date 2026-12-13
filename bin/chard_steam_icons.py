@@ -8,6 +8,7 @@ and the crostini registry has EXACTLY ONE entry whose startup_wm_class equals <W
   chard_steam_icons --build    derive from the installed library only
   chard_steam_icons --probe    only look at windows that are open now
   chard_steam_icons --list     print the recorded identities
+  chard_steam_icons --force    rebuild icons even when nothing changed
   chard_steam_icons --quiet    keep the output short
 """
 
@@ -25,6 +26,7 @@ except ImportError:
 
 QUIET = "--quiet" in sys.argv
 MODE = "all"
+FORCE = "--force" in sys.argv
 if "--build" in sys.argv:
     MODE = "build"
 if "--probe" in sys.argv:
@@ -417,6 +419,19 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
 
     """
     stem = stem or "steam_icon_%s" % appid
+    manifest = os.path.join(home, "steamapps", "appmanifest_%s.acf" % appid)
+    stamp = os.path.join(ICON_STAGE, stem, ".built")
+    params = "%s|%s|%s|%s|%d" % (SHAPE, ZOOM, str(FILL), INSIDE,
+                                 int(os.path.getmtime(manifest))
+                                 if os.path.isfile(manifest) else 0)
+    if (not FORCE and os.path.isfile(stamp) and
+            all(os.path.isfile(os.path.join(ICON_STAGE, stem, "%d.png" % s))
+                for s in ICON_SIZES)):
+        try:
+            if open(stamp).read().strip() == params:
+                return "cached", manifest, 0
+        except OSError:
+            pass
     picked = art_source(home, appid, stem)
     if picked is None:
         return None
@@ -442,6 +457,12 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
                 written += 1
             except OSError:
                 pass
+    if written:
+        try:
+            with open(stamp, "w") as fh:
+                fh.write(params)
+        except OSError:
+            pass
     return kind, path, written
 
 
