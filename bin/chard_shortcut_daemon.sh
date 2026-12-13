@@ -1,4 +1,5 @@
 #!/bin/bash
+# shadowed1
 # chard_shortcut_daemon
 # chard_shortcut_daemon start - start daemon
 # chard_shortcut_daemon stop - stop daemon
