@@ -17,6 +17,12 @@ import re
 import subprocess
 import sys
 
+try:
+    from PIL import Image, ImageDraw, ImageStat
+    HAS_PIL = True
+except ImportError:
+    HAS_PIL = False
+
 QUIET = "--quiet" in sys.argv
 MODE = "all"
 if "--build" in sys.argv:
@@ -25,6 +31,33 @@ if "--probe" in sys.argv:
     MODE = "probe"
 if "--list" in sys.argv:
     MODE = "list"
+if "--icons" in sys.argv:
+    MODE = "icons"
+
+SHAPE = "disc"
+if "--square" in sys.argv:
+    SHAPE = "square"
+INSIDE = "--inside" in sys.argv
+ZOOM = 1.0
+for arg in sys.argv:
+    if arg.startswith("--zoom"):
+        try:
+            ZOOM = float(arg.split("=", 1)[1])
+        except (IndexError, ValueError):
+            pass
+
+FILL = "edge"
+for arg in sys.argv:
+    if arg.startswith("--fill"):
+        value = arg.split("=", 1)[1] if "=" in arg else "edge"
+        if value in ("none", "transparent", "clear"):
+            FILL = None
+            continue
+        try:
+            value = value.lstrip("#")
+            FILL = tuple(int(value[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+        except (IndexError, ValueError):
+            pass
 
 RED, GREEN, YELLOW, BLUE, CYAN, BOLD, RESET = (
     "\033[31m", "\033[32m", "\033[33m", "\033[34m", "\033[36m", "\033[1m", "\033[0m"
@@ -65,6 +98,11 @@ SHARED = shared_dir()
 MAP_FILE = os.path.join(SHARED, ".chard_steam_wmclass")
 DESKTOPS = os.path.join(SHARED, "desktops")
 USER_APPS = os.path.expanduser("~/.local/share/applications")
+ICON_STAGE = os.path.join(SHARED, "icons_src")
+USER_ICONS = os.path.expanduser("~/.local/share/icons/hicolor")
+ICON_SIZES = (16, 24, 32, 48, 64, 96, 128, 256)
+STEAM_BG = (20, 32, 44)
+MIN_OPAQUE = 0.55
 
 SKIP_WORDS = ("unityplayer", "launcher", "loader", "updater", "installer", "setup",
               "wineserver", "wine", "preloader", "runtime", "pressure-vessel",
@@ -114,7 +152,7 @@ def read_manifests(home):
 
 
 def binaries(root):
-    """Executables in the game folder (top level, and one level down)."""
+    """Executables in the game folder."""
     seen = set()
     out = []
     for dirpath, dirnames, filenames in os.walk(root):
@@ -122,22 +160,27 @@ def binaries(root):
         if depth > 1:
             continue
         for fn in filenames:
-            key = fn.lower()
-            if key in seen:
-                continue
-            seen.add(key)
             kind = magic(os.path.join(dirpath, fn))
             if not kind:
                 continue
             low = fn.lower()
-            if low.endswith((".so", ".debug", ".dll", ".py", ".sh", ".vdf", ".txt")):
+            if kind == "pe" and not low.endswith(".exe"):
                 continue
+            if ".so" in low or low.endswith((".debug", ".dll", ".py", ".sh", ".vdf", ".txt",
+                                             ".asi", ".flt", ".mix", ".dat", ".cfg", ".png",
+                                             ".fnt", ".bin", ".tp", ".frags", ".vsh", ".psh",
+                                             ".h", ".diff")):
+                continue
+            key = fn.lower()
+            if key in seen:
+                continue
+            seen.add(key)
             out.append((fn, kind, os.path.join(dirpath, fn)))
     return out
 
 
 def derive_identity(app, home):
-    """Best WM_CLASS guess for an installed Steam title: the binary's basename."""
+    """Best WM_CLASS guess"""
     name = app["name"]
     gameslug = slug(name)
     root = os.path.join(home, "steamapps", "common", app["installdir"])
@@ -157,7 +200,7 @@ def derive_identity(app, home):
         elif base and gameslug and (base in gameslug or gameslug in base):
             score = 5
         elif os.path.isdir(os.path.join(os.path.dirname(path), fn.split(".")[0] + "_Data")):
-            score = 4  # Unity: the binary is the one with <name>_Data beside it
+            score = 4
         elif kind == "pe":
             score = 2
         else:
@@ -169,8 +212,241 @@ def derive_identity(app, home):
     return scored[0][2], "derived"
 
 
+def quality(im):
+    """opaque fraction."""
+    im = im.convert("RGBA")
+    total = im.size[0] * im.size[1]
+    alpha = im.getchannel("A").histogram()
+    opaque = sum(alpha[128:]) / total if total else 0.0
+    stat = ImageStat.Stat(im)
+    return opaque, (stat.mean[0] + stat.mean[1] + stat.mean[2]) / 3.0, max(stat.stddev)
+
+
+def square(im):
+    """Center-crop to the square icon"""
+    w, h = im.size
+    if w == h:
+        return im
+    side = min(w, h)
+    return im.crop(((w - side) // 2, (h - side) // 2, (w + side) // 2, (h + side) // 2))
+
+
+def dominant(im, min_alpha=128):
+    """Average colour of opaque pixels."""
+    alpha = im.getchannel("A")
+    count = sum(alpha.histogram()[min_alpha:])
+    if not count:
+        return STEAM_BG
+    mask = alpha.point(lambda v: 255 if v >= min_alpha else 0)
+    sel = Image.composite(im.convert("RGB"), Image.new("RGB", im.size), mask)
+    stat = ImageStat.Stat(sel)
+    return (int(stat.sum[0] // count), int(stat.sum[1] // count), int(stat.sum[2] // count))
+
+
+def flatten(im):
+    """Fill transparency."""
+    im = im.convert("RGBA")
+    opaque, _, _ = quality(im)
+    if opaque > 0.98:
+        return im
+    r, g, b = dominant(im)
+    if (r + g + b) / 3.0 > 185:
+        r, g, b = STEAM_BG
+    else:
+        r, g, b = max(r - 25, 8), max(g - 25, 8), max(b - 25, 8)
+    out = Image.new("RGBA", im.size, (r, g, b, 255))
+    out.alpha_composite(im)
+    return out
+
+
+def content_box(im):
+    """Remove empty padding
+    """
+    alpha = im.getchannel("A").point(lambda v: 255 if v >= 40 else 0)
+    return alpha.getbbox()
+
+
+def ring_colour(im):
+    """Colour to paint the corners outside of the disc.
+    """
+    w, h = im.size
+    strips = (im.crop((0, 0, w, 1)), im.crop((0, h - 1, w, h)),
+              im.crop((0, 0, 1, h)), im.crop((w - 1, 0, w, h)))
+    total = 0
+    r = g = b = 0
+    for strip in strips:
+        alpha = strip.getchannel("A")
+        count = sum(alpha.histogram()[128:])
+        if not count:
+            continue
+        mask = alpha.point(lambda v: 255 if v >= 128 else 0)
+        sel = Image.composite(strip.convert("RGB"), Image.new("RGB", strip.size), mask)
+        stat = ImageStat.Stat(sel)
+        r += int(stat.sum[0]); g += int(stat.sum[1]); b += int(stat.sum[2])
+        total += count
+    if not total:
+        return STEAM_BG + (255,)
+    r //= total; g //= total; b //= total
+    if (r + g + b) / 3.0 > 170:
+        return STEAM_BG + (255,)
+    return (max(r - 30, 10), max(g - 30, 10), max(b - 30, 10), 255)
+
+
+def disc_icon(im, size):
+    """
+    1. crop to the artwork's own outer limit
+    2. scale to tile edge
+    3. mask to a circle
+    """
+    im = im.convert("RGBA")
+    box = content_box(im)
+    if box:
+        im = im.crop(box)
+    im = flatten(im)
+    w, h = im.size
+    if INSIDE:
+        import math
+        scale = (size / math.hypot(w, h)) * ZOOM
+    else:
+        scale = (size / min(w, h)) * ZOOM
+    scale = min(max(scale, 0.25), 6.0)
+    nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+    im = im.resize((nw, nh), Image.LANCZOS)
+    if nw < size or nh < size:
+        pad = max(size - nw, size - nh)
+        canvas = Image.new("RGBA", (nw + pad, nh + pad), ring_colour(im))
+        canvas.paste(im, (pad // 2, pad // 2))
+        im = canvas
+    left = (im.size[0] - size) // 2
+    top = (im.size[1] - size) // 2
+    im = im.crop((left, top, left + size, top + size))
+
+    if SHAPE == "square":
+        return im
+
+    big = max(size * 4, 64)
+    mask = Image.new("L", (big, big), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, big - 1, big - 1], fill=255)
+    mask = mask.resize((size, size), Image.LANCZOS)
+
+    if FILL == "edge":
+        corner = ring_colour(im)
+    elif FILL is None:
+        corner = (0, 0, 0, 0)
+    else:
+        corner = FILL
+    out = Image.new("RGBA", (size, size), corner)
+    out.paste(im, (0, 0), mask)
+    return out
+
+
+def art_source(home, appid, stem=None):
+    """Best guess
+    """
+    stem = stem or "steam_icon_%s" % appid
+    candidates = []
+    for root in (USER_ICONS, "/usr/share/icons/hicolor", "/usr/share/pixmaps"):
+        paths = (glob.glob(os.path.join(root, "apps", stem + ".png")) +
+                 glob.glob(os.path.join(root, "*x*", "apps", stem + ".png")) +
+                 glob.glob(os.path.join(root, stem + ".png")))
+        for path in paths:
+            try:
+                im = Image.open(path)
+                im.load()
+            except Exception:
+                continue
+            opaque, _, _ = quality(im)
+            side = min(im.size)
+            if stem.startswith("steam_icon_") and side in ICON_SIZES:
+                candidates.append((50 + side, path, im, "previous set"))
+            elif opaque >= MIN_OPAQUE:
+                candidates.append((1000 + side, path, im, "library icon"))
+            elif opaque >= 0.20:
+                candidates.append((200 + side, path, im, "thin art"))
+    cache = os.path.join(home, "appcache", "librarycache", appid)
+    for name, bonus in (("library_600x900.jpg", 900), ("header.jpg", 500),
+                        ("library_hero.jpg", 300), ("logo.png", 100)):
+        path = os.path.join(cache, name)
+        if not os.path.isfile(path):
+            continue
+        try:
+            im = Image.open(path)
+            im.load()
+        except Exception:
+            continue
+        candidates.append((bonus + min(im.size), path, im, name))
+    named = {c[1] for c in candidates}
+    for path in glob.glob(os.path.join(cache, "*")):
+        name = os.path.basename(path)
+        if "blur" in name or path in named or os.path.isdir(path):
+            continue
+        try:
+            im = Image.open(path)
+            im.load()
+        except Exception:
+            continue
+        opaque, _, _ = quality(im)
+        if opaque >= 0.5 and min(im.size) >= 24:
+            candidates.append((150 + min(im.size), path, im, "library tile"))
+    if not candidates:
+        stored = os.path.join(ICON_STAGE, stem, "source.png")
+        if os.path.isfile(stored):
+            try:
+                im = Image.open(stored)
+                im.load()
+                return (0, stored, im, "cached source")
+            except Exception:
+                return None
+        return None
+    best = max(candidates, key=lambda c: c[0])
+    stored = os.path.join(ICON_STAGE, stem, "source.png")
+    if best[3] == "previous set" and os.path.isfile(stored):
+        try:
+            im = Image.open(stored)
+            im.load()
+            if min(im.size) >= min(best[2].size):
+                return (best[0], stored, im, "cached source")
+        except Exception:
+            pass
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    return candidates[0]
+
+
+def build_icon(home, appid, stem=None, to_hicolor=True):
+    """shelf icon.
+
+    """
+    stem = stem or "steam_icon_%s" % appid
+    picked = art_source(home, appid, stem)
+    if picked is None:
+        return None
+    _, path, im, kind = picked
+    try:
+        os.makedirs(ICON_STAGE, exist_ok=True)
+        im.convert("RGBA").save(os.path.join(ICON_STAGE, stem, "source.png"))
+    except OSError:
+        pass
+    written = 0
+    for size in ICON_SIZES:
+        disc = disc_icon(im, size)
+        flat = flatten(square(im)).resize((size, size), Image.LANCZOS)
+        targets = [(os.path.join(ICON_STAGE, stem, "%d.png" % size), disc),
+                   (os.path.join(ICON_STAGE, stem, "%d-square.png" % size), flat)]
+        if to_hicolor:
+            targets.append((os.path.join(USER_ICONS, "%dx%d" % (size, size), "apps",
+                                        stem + ".png"), disc))
+        for out, art in targets:
+            try:
+                os.makedirs(os.path.dirname(out), exist_ok=True)
+                art.save(out)
+                written += 1
+            except OSError:
+                pass
+    return kind, path, written
+
+
 def running_windows():
-    """appid -> WM_CLASS class for Steam windows that are open right now."""
+    """appid -> WM_CLASS class"""
     if not os.environ.get("DISPLAY"):
         os.environ["DISPLAY"] = ":0"
     try:
@@ -228,7 +504,7 @@ def save_map(mapping):
 
 
 def desktop_files_for(appid, name):
-    """Every shortcut that launches this appid, however it happens to be named."""
+    """Match shortcut name to app id"""
     found = []
     for base, prefix in ((USER_APPS, ""), (DESKTOPS, "chard-")):
         if not os.path.isdir(base):
@@ -316,6 +592,26 @@ def main():
     apps = read_manifests(home)
     observed = running_windows() if MODE in ("all", "probe") else {}
 
+    if HAS_PIL and MODE in ("all", "icons"):
+        rebuilt = 0
+        for app in apps:
+            info = build_icon(home, app["appid"])
+            if info is None:
+                note(f"{YELLOW}  {app['name'][:38]}: no artwork found{RESET}")
+                continue
+            kind, path, written = info
+            rebuilt += 1
+            note(f"  {GREEN}{app['name'][:38]:<40}{RESET} icon <- {kind} "
+                f"({written} sizes)")
+        for stem, appid in (("steam", "769"), ("steam_tray_mono", "769")):
+            info = build_icon(home, appid, stem)
+            if info:
+                rebuilt += 1
+                note(f"  {GREEN}{stem:<40}{RESET} icon <- {info[0]} ({info[2]} sizes)")
+        note(f"{CYAN}{rebuilt} Steam icon sets written{RESET} -> {ICON_STAGE}")
+    elif not HAS_PIL and MODE in ("all", "icons"):
+        note(f"{YELLOW}Pillow is not installed - shelf icons not rebuilt{RESET}")
+
     for app in apps:
         appid = app["appid"]
         entry = mapping.get(appid, {"wmclass": "", "name": app["name"], "source": "guess"})
@@ -370,7 +666,9 @@ def main():
         mark = colours.get(entry["source"], YELLOW)
         note(f"  {mark}{appid:>8}{RESET}  {entry['wmclass']:<34} "
             f"{entry['name']}  ({entry['source']})")
-    note(f"{GREEN}recorded{RESET} -> {MAP_FILE}")
+    note(f"{GREEN}identities{RESET} -> {MAP_FILE}")
+    if MODE in ("all", "icons"):
+        note(f"{GREEN}icons{RESET} -> {ICON_STAGE}")
     return 0
 
 if __name__ == "__main__":
