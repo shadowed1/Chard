@@ -388,6 +388,7 @@ trap cleanup_chroot EXIT INT TERM
 					"bin/chard_bindfs.sh|$CHARD_ROOT/bin/chard_bindfs|1"
 					"bin/chard_hidraw.sh|$CHARD_ROOT/bin/chard_hidraw|1"
 					"bin/chard_virtio.sh|$CHARD_ROOT/bin/chard_virtio|1"
+					"bin/chard_steam_icons.py|$CHARD_ROOT/bin/chard_steam_icons|1"
 				)
 				
 				for entry in "${FILES[@]}"; do
