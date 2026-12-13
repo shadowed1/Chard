@@ -66,8 +66,6 @@ write_if_absent() {
 }
 
 files_match() {
-    # Binary-safe comparison: command substitution drops NUL bytes, so two PNGs
-    # differing only in a NUL would look identical and never be refreshed.
     local a="$1" b="$2" ha hb
     [ -f "$a" ] && [ -f "$b" ] || return 1
     if command -v md5sum >/dev/null 2>&1; then
@@ -89,7 +87,6 @@ sync_icon() {
     return 0
 }
 
-# md5 of the staged icon we would install; one hash instead of eight compares.
 icon_signature() {
     local dir="$1" size
     for size in 256 128 96 64; do
@@ -316,7 +313,10 @@ install_icons() {
     if [ "$FORCE" != "1" ] && [ "$sig" != "none" ] && [ -f "$stamp" ] &&
        [ "$(cat "$stamp")" = "$sig" ] && [ "$cached" = "$want" ] &&
        files_match "$staged_dir/128.png" "$icon_dir/128.png" &&
-       [ -f "$CHRONOS_USER_DIR/crostini.icons/$app_id/icon_100p.png" ]; then
+       files_match "$staged_dir/128.png" "$icon_dir/mask_128.png" &&
+       files_match "$staged_dir/128.png" "$CHRONOS_USER_DIR/crostini.icons/$app_id/icon_100p.png" &&
+       [ -d "$CHRONOS_USER_DIR/crostini.icons/$app_id" ] &&
+       [ "$(stat -c '%a' "$CHRONOS_USER_DIR/crostini.icons/$app_id" 2>/dev/null)" != "644" ]; then
         echo "0 $cached"
         return
     fi
@@ -374,14 +374,23 @@ install_icons() {
         echo "$icon_name" > "$shared_icon_dir/.icon_name"
     fi
 
+    if [ -d "$staged_dir" ]; then
+        for size in $ICON_SIZES; do
+            src="$staged_dir/$size.png"
+            [ -f "$src" ] || continue
+            sync_icon "$src" "$icon_dir/mask_$size.png"
+        done
+    fi
+
     crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
     if [ -d "$CHRONOS_USER_DIR/crostini.icons" ] && [ -d "$staged_dir" ]; then
         sudo mkdir -p "$crostini_dir"
-        [ -f "$staged_dir/128.png" ] && sudo cp "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
-        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
-        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
-        sudo chmod 644 "$crostini_dir" 2>/dev/null
+        sudo chmod 755 "$crostini_dir" 2>/dev/null
+        [ -f "$staged_dir/128.png" ] && sync_icon "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
+        [ -f "$staged_dir/256.png" ] && sync_icon "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
+        [ -f "$staged_dir/256.png" ] && sync_icon "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
         sudo chmod 644 "$crostini_dir"/*.png 2>/dev/null
+        sudo chown 1000:1000 "$crostini_dir" 2>/dev/null
     fi
 
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
