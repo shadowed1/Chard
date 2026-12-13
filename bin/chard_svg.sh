@@ -134,6 +134,48 @@ stage_set() {
     local stem="$1" dir="$2"
     local outdir="$STAGE/$stem"
     mkdir -p "$outdir" 2>/dev/null || return 0
+
+    if [ "$HAS_PIL" = "1" ]; then
+        python3 - "$stem" "$STAGE" "$SIZES" "${ICON_ROOTS[@]}" "$ICONS_PIXMAPS" <<'PY'
+import os, shutil, sys
+from PIL import Image
+
+stem, stage = sys.argv[1], sys.argv[2]
+sizes = [int(x) for x in sys.argv[3].split()]
+roots, pixmaps = sys.argv[4:-1], sys.argv[-1]
+outdir = os.path.join(stage, stem)
+os.makedirs(outdir, exist_ok=True)
+
+def opaque(path):
+    try:
+        im = Image.open(path).convert("RGBA")
+        hist = im.getchannel("A").histogram()
+        total = sum(hist)
+        return sum(hist[128:]) / total if total else 0.0
+    except Exception:
+        return 0.0
+
+for size in sizes:
+    cands = []
+    for root in roots:
+        for path in (os.path.join(root, f"{size}x{size}", "apps", stem + ".png"),
+                     os.path.join(root, f"{size}x{size}", stem + ".png")):
+            if os.path.isfile(path):
+                cands.append(path)
+    path = os.path.join(pixmaps, stem + ".png")
+    if os.path.isfile(path):
+        cands.append(path)
+    if not cands:
+        continue
+    best = max(cands, key=lambda p: (round(opaque(p), 3), os.path.getsize(p)))
+    try:
+        shutil.copyfile(best, os.path.join(outdir, f"{size}.png"))
+    except OSError:
+        pass
+PY
+        return 0
+    fi
+
     local n=0
     for size in $SIZES; do
         for root in "${ICON_ROOTS[@]}"; do
