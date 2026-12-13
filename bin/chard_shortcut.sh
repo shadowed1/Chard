@@ -49,7 +49,7 @@ install_file() {
 
 install_file_plain() {
     local src="$1" dest="$2"
-    if [ "$FORCE" != "1" ] && [ -e "$dest" ]; then
+    if [ -e "$dest" ] && files_match "$src" "$dest"; then
         return 1
     fi
     cp "$src" "$dest"
@@ -70,6 +70,16 @@ files_match() {
     local a="$1" b="$2"
     [ -f "$a" ] && [ -f "$b" ] || return 1
     [ "$(cat "$a")" = "$(cat "$b")" ]
+}
+
+sync_icon() {
+    local src="$1" dest="$2"
+    [ -f "$src" ] || return 1
+    if [ -f "$dest" ] && files_match "$src" "$dest"; then
+        return 1
+    fi
+    sudo cp "$src" "$dest" && sudo chmod 644 "$dest"
+    return 0
 }
 
 replace_if_changed() {
@@ -262,7 +272,7 @@ install_icons() {
         for size in $ICON_SIZES; do
             src="$staged_dir/$size.png"
             [ -f "$src" ] || continue
-            install_file "$src" "$icon_dir/$size.png" && new=$((new + 1))
+            sync_icon "$src" "$icon_dir/$size.png" && new=$((new + 1))
             install_file_plain "$src" "$shared_icon_dir/$size.png"
             exists_root "$icon_dir/$size.png" && present=$((present + 1))
             [ -z "$best_src" ] && best_src="$src"
@@ -279,7 +289,7 @@ install_icons() {
             [ -f "$src" ] || src="$ICONS_PIXMAPS/${icon_name}.png"
             [ -f "$src" ] || continue
 
-            install_file "$src" "$icon_dir/$size.png" && new=$((new + 1))
+            sync_icon "$src" "$icon_dir/$size.png" && new=$((new + 1))
             install_file_plain "$src" "$shared_icon_dir/$size.png"
             exists_root "$icon_dir/$size.png" && present=$((present + 1))
             [ -z "$best_src" ] && best_src="$src"
@@ -291,15 +301,15 @@ install_icons() {
         [ -z "$best_src" ] && best_src="$SRC/chard-app-default/256.png"
         if [ -n "$best_src" ] && [ -f "$best_src" ]; then
             for size in $ICON_SIZES; do
-                install_file "$best_src" "$icon_dir/$size.png" 2>/dev/null && new=$((new + 1))
+                sync_icon "$best_src" "$icon_dir/$size.png" 2>/dev/null && new=$((new + 1))
                 install_file_plain "$best_src" "$shared_icon_dir/$size.png" 2>/dev/null
                 exists_root "$icon_dir/$size.png" && present=$((present + 1))
             done
         fi
     fi
 
-    if [ "$FORCE" != "1" ] && exists_root "$icon_dir/icon.png"; then
-        :  
+    if exists_root "$icon_dir/icon.png" && [ "$FORCE" != "1" ] && [ "$new" = "0" ]; then
+        :
     elif [ -f "$icon_dir/256.png" ]; then
         sudo cp "$icon_dir/256.png" "$icon_dir/icon.png"
     elif [ -f "$icon_dir/128.png" ]; then
@@ -309,6 +319,16 @@ install_icons() {
 
     if [ "$FORCE" = "1" ] || [ ! -e "$shared_icon_dir/.icon_name" ]; then
         echo "$icon_name" > "$shared_icon_dir/.icon_name"
+    fi
+
+    crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
+    if [ -d "$CHRONOS_USER_DIR/crostini.icons" ] && [ -d "$staged_dir" ]; then
+        sudo mkdir -p "$crostini_dir"
+        [ -f "$staged_dir/128.png" ] && sudo cp "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
+        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
+        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
+        sudo chmod 644 "$crostini_dir" 2>/dev/null
+        sudo chmod 644 "$crostini_dir"/*.png 2>/dev/null
     fi
 
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
