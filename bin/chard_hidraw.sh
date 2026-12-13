@@ -5,8 +5,13 @@ CHROMEOS_DIR="/home/chronos/user/MyFiles/Downloads"
 LOG_FILE="/tmp/chard_hidraw.log"
 
 log() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S') $*" >> "$LOG_FILE"
+    printf '%(%Y-%m-%d %H:%M:%S)T %s\n' -1 "$*" >> "$LOG_FILE"
 }
+
+if ! command -v inotifywait >/dev/null 2>&1; then
+    echo "inotifywait not found (install inotify-tools). Exiting." >&2
+    exit 1
+fi
 
 if [[ ! -d "$CHROMEOS_DIR" ]]; then
     echo "Guard directory $CHROMEOS_DIR not found. Exiting."
@@ -31,11 +36,12 @@ while true; do
         -e create -e delete \
         /dev 2>/dev/null) || true
 
-    filename=$(echo "$event" | awk '{print $NF}')
-
-    if [[ "$filename" == hidraw* ]]; then
-        log "Event: $event"
-        sleep 0.2
-        grant_perms
+    if [[ "$event" != *hidraw* ]]; then
+        sleep 1
+        continue
     fi
+
+    log "Event: $event"
+    sleep 0.2
+    grant_perms
 done
