@@ -214,10 +214,7 @@ cleanup_chroot() {
     if [[ -z "$CHARD_ROOT" || "$CHARD_ROOT" == "/" || ! -d "$CHARD_ROOT" ]]; then
         return 0
     fi
-    if [[ "$CHARD_STOPPED" -eq 0 ]]; then
-        CHARD_STOPPED=1
-        sudo stop chard 2>/dev/null
-    fi
+   
     chard_kill_session
     echo "${RESET}"
     sudo umount -l "$CHARD_ROOT/run/cras"   2>/dev/null || true
@@ -309,6 +306,10 @@ cleanup_chroot() {
 	sleep 0.05
     sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
     sleep 0.05
+	 if [[ "$CHARD_STOPPED" -eq 0 ]]; then
+        CHARD_STOPPED=1
+        sudo stop chard & 2>/dev/null
+    fi
     sudo setfacl -Rb /run/chrome 2>/dev/null
 	echo "${BLUE}Disabling Game Mode ${DIM}"
 	dbus-send --system --dest=org.chromium.ResourceManager /org/chromium/ResourceManager org.chromium.ResourceManager.SetGameMode byte:0 >/dev/null 2>&1
