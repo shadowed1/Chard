@@ -1,5 +1,7 @@
 #!/bin/bash
 # By shadowed1
+# chard_bridge_daemon - runs inside Crostini (the Termina/penguin VM)
+
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -9,8 +11,8 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
-if [ "$(id -u)" = "0" ]; then SUDO=(); else SUDO=(sudo); fi
-sudo rm /bin/chard_bridge 2>/dev/null
+ICON_SIZES="16 24 32 48 64 96 128 256"
+
 
 detect_shared() {
     if [ -d "/mnt/chromeos/MyFiles/Downloads" ]; then
@@ -49,16 +51,23 @@ if ! SHARED="$(detect_shared)"; then
     fi
 fi
 
-DESKTOPS_SRC="$SHARED/.chard_icons/desktops"
+CHARD_ICONS="$SHARED/chard_icons"
+DESKTOPS_SRC="$CHARD_ICONS/desktops"
+ICONS_SRC="$CHARD_ICONS/icons"
+STAGE_SRC="$CHARD_ICONS/icons_src"
 DESKTOPS_DST="/usr/share/applications"
-SYNC_TRIGGER="$SHARED/.chard_icons/.sync_now"
+PIXMAPS_DST="/usr/share/pixmaps"
+SYNC_TRIGGER="$CHARD_ICONS/.sync_now"
+HEARTBEAT="$CHARD_ICONS/.bridge_heartbeat"
+MANIFEST="$CHARD_ICONS/.installed_stubs"
+LAUNCH_LOG="$CHARD_ICONS/.launch_log"
 
 SERVICE_NAME="chard-bridge-daemon"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
 if [ "$(whoami)" != "root" ]; then
     OLD_PIDS=$(pgrep -f chard_bridge_daemon | grep -v $$ 2>/dev/null)
-    
+
     if [ -n "$OLD_PIDS" ]; then
         kill $OLD_PIDS 2>/dev/null || true
         sleep 1
@@ -67,96 +76,129 @@ fi
 
 echo "${CYAN}${BOLD}[chard_bridge_daemon] using shared path: ${SHARED}${RESET}"
 
+heartbeat() {
+    echo "$(date '+%Y-%m-%d %H:%M:%S')" > "$HEARTBEAT" 2>/dev/null
+}
+
 sync_desktops() {
     local changed=0
-    local df name installed
 
-    for df in "$DESKTOPS_SRC"/chard-*.desktop; do
+    for df in "$DESKTOPS_SRC"/*.desktop; do
         [ -f "$df" ] || continue
-        name=${df##*/}
+        grep -q 'CHARD-STUB' "$df" 2>/dev/null || continue
 
-        if [ "$df" -nt "$DESKTOPS_DST/$name" ]; then
-            "${SUDO[@]}" cp "$df" "$DESKTOPS_DST/$name"
-            "${SUDO[@]}" chmod 644 "$DESKTOPS_DST/$name"
+        local name=$(basename "$df")
+        echo "$name" >> "$MANIFEST" 2>/dev/null
+
+        if ! diff -q "$df" "$DESKTOPS_DST/$name" > /dev/null 2>&1; then
+            sudo cp "$df" "$DESKTOPS_DST/$name"
+            sudo chmod 644 "$DESKTOPS_DST/$name"
             changed=$((changed+1))
         fi
     done
 
-    for installed in "$DESKTOPS_DST"/chard-*.desktop; do
+    for installed in "$DESKTOPS_DST"/*.desktop; do
         [ -f "$installed" ] || continue
-        name=${installed##*/}
-
+        grep -q 'CHARD-STUB' "$installed" 2>/dev/null || continue
+        local name=$(basename "$installed")
         if [ ! -f "$DESKTOPS_SRC/$name" ]; then
-            "${SUDO[@]}" rm -f "$installed"
+            sudo rm -f "$installed"
             changed=$((changed+1))
             echo "${YELLOW}[chard_bridge_daemon] removed stale stub: ${BOLD}$name ${RESET}"
         fi
     done
 
     if [ $changed -gt 0 ]; then
-        "${SUDO[@]}" update-desktop-database "$DESKTOPS_DST" 2>/dev/null
+        sudo update-desktop-database "$DESKTOPS_DST" 2>/dev/null
         echo "${GREEN}[chard_bridge_daemon] synced ${BOLD}$changed${RESET}${GREEN} desktop changes${RESET}"
     fi
 }
 
 sync_icons() {
     local count=0
-    local app_icon_dir icon_name_file icon_name src dst dst_dir size
-
-    for app_icon_dir in "$SHARED/.chard_icons/icons"/*/; do
+    for app_icon_dir in "$ICONS_SRC"/*/; do
         [ -d "$app_icon_dir" ] || continue
 
-        icon_name_file="$app_icon_dir/.icon_name"
+        local icon_name_file="$app_icon_dir/.icon_name"
         [ -f "$icon_name_file" ] || continue
-        icon_name=$(<"$icon_name_file")
-        [ -n "$icon_name" ] || continue
+        local icon_name=$(cat "$icon_name_file")
 
-        for size in 16 32 48 64 96 128; do
-            src="$app_icon_dir/${size}.png"
+        for size in $ICON_SIZES; do
+            local src="$app_icon_dir/${size}.png"
             [ -f "$src" ] || continue
 
-            dst_dir="/usr/share/icons/hicolor/${size}x${size}/apps"
-            dst="$dst_dir/${icon_name}.png"
+            local dst_dir="/usr/share/icons/hicolor/${size}x${size}/apps"
+            sudo mkdir -p "$dst_dir"
+            local dst="$dst_dir/${icon_name}.png"
 
-            if [ "$src" -nt "$dst" ]; then
-                [ -d "$dst_dir" ] || "${SUDO[@]}" mkdir -p "$dst_dir"
-                "${SUDO[@]}" cp "$src" "$dst"
+            if [ ! -f "$dst" ] || ! diff -q "$src" "$dst" > /dev/null 2>&1; then
+                sudo cp "$src" "$dst"
+                count=$((count+1))
+            fi
+
+            local px="$PIXMAPS_DST/${icon_name}.png"
+            if [ ! -f "$px" ] || ! diff -q "$src" "$px" > /dev/null 2>&1; then
+                sudo mkdir -p "$PIXMAPS_DST"
+                sudo cp "$src" "$px"
+            fi
+        done
+    done
+
+    for icon_dir in "$STAGE_SRC"/*/; do
+        [ -d "$icon_dir" ] || continue
+        local icon_name=$(basename "$icon_dir")
+        for size in $ICON_SIZES; do
+            local src="$icon_dir/${size}.png"
+            [ -f "$src" ] || continue
+            local dst="/usr/share/icons/hicolor/${size}x${size}/apps/${icon_name}.png"
+            sudo mkdir -p "$(dirname "$dst")"
+            if [ ! -f "$dst" ] || ! diff -q "$src" "$dst" > /dev/null 2>&1; then
+                sudo cp "$src" "$dst"
                 count=$((count+1))
             fi
         done
     done
 
     if [ $count -gt 0 ]; then
-        "${SUDO[@]}" gtk-update-icon-cache /usr/share/icons/hicolor 2>/dev/null || true
-        echo "${BLUE}[chard_bridge_daemon] synced ${BOLD}$count${RESET} ${BLUE}icons${RESET}"
+        sudo gtk-update-icon-cache /usr/share/icons/hicolor 2>/dev/null || true
+        echo "${BLUE}[chard_bridge_daemon] mirrored ${BOLD}$count${RESET} ${BLUE}icons${RESET}"
     fi
 }
 
 ensure_bridge() {
-    if [ ! -f "/bin/chard_bridge" ]; then
-        echo "${BLUE}[chard_bridge_daemon] installing /bin/chard_bridge...${RESET}"
+    FORCE=/home/chronos/user/MyFiles/Downloads/chard_icons/.force_bridge
+    [ -f "$FORCE" ] && rm -f "$FORCE"
 
-        local shared_path="$SHARED/.chard_icons"
-        
-        sudo tee /bin/chard_bridge > /dev/null << BRIDGE_EOF
+    if [ -f "/bin/chard_bridge" ] && grep -q 'CHARD_BRIDGE_V2' /bin/chard_bridge 2>/dev/null; then
+        return 0
+    fi
+
+    echo "${BLUE}[chard_bridge_daemon] installing /bin/chard_bridge...${RESET}"
+
+    sudo tee /bin/chard_bridge > /dev/null << 'BRIDGE_EOF'
 #!/bin/bash
-DESKTOP_FILE_ID="\$1"
-SHARED="${shared_path}"
-
-[ -z "\$DESKTOP_FILE_ID" ] && exit 1
-touch "\${SHARED}/launch/\${DESKTOP_FILE_ID}"
+DESKTOP_FILE_ID="$*"
+[ -z "$DESKTOP_FILE_ID" ] && exit 1
+for base in /mnt/chromeos/MyFiles/Downloads/chard_icons /mnt/shared/MyFiles/Downloads/chard_icons; do
+    if [ -d "$base" ]; then
+        mkdir -p "$base/launch" 2>/dev/null
+        touch "$base/launch/$DESKTOP_FILE_ID" 2>/dev/null
+        echo "$(date '+%Y-%m-%d %H:%M:%S')  launch requested: $DESKTOP_FILE_ID" >> "$base/.launch_log" 2>/dev/null
+        exit 0
+    fi
+done
+exit 1
 BRIDGE_EOF
 
-        sudo chmod +x /bin/chard_bridge
-    fi
+    sudo chmod +x /bin/chard_bridge
 }
 
 run_daemon() {
     ensure_bridge
     sync_desktops
     sync_icons
-    local poll=${CHARD_BRIDGE_POLL:-60}
-    local tick=0
+    heartbeat
+
     echo
     echo "${GREEN}[chard_bridge_daemon] monitoring shortcut folder...${RESET}"
 
@@ -165,16 +207,11 @@ run_daemon() {
             rm -f "$SYNC_TRIGGER"
             sync_desktops
             sync_icons
-            tick=0
-        else
-            tick=$((tick + 1))
-            if [ "$tick" -ge "$poll" ]; then
-                tick=0
-                sync_desktops
-                sync_icons
-            fi
         fi
-        sleep 1
+        sleep 30
+        sync_desktops
+        sync_icons
+        heartbeat
     done
 }
 
@@ -191,7 +228,7 @@ cmd_startup() {
 
 _startup_enable() {
     local shared_check
-    
+
     if ! shared_check=$(detect_shared); then
         echo
         echo "${RED}${BOLD}Cannot enable startup.${RESET}"
@@ -214,7 +251,7 @@ RestartSec=10
 [Install]
 WantedBy=multi-user.target
 SERVICE_EOF
-    
+
     sudo systemctl daemon-reload
     sudo systemctl enable --now "$SERVICE_NAME"
     sudo systemctl status "$SERVICE_NAME"
@@ -226,18 +263,16 @@ SERVICE_EOF
 _startup_disable() {
     sudo systemctl stop "$SERVICE_NAME" 2>/dev/null || true
     sudo systemctl disable "$SERVICE_NAME" 2>/dev/null || true
-    sudo rm -f "$SERVICE_FILE"
-    sudo systemctl daemon-reload 2>/dev/null || true
-    
-    if [ "$(whoami)" != "root" ]; then
-        pkill -f chard_bridge_daemon 2>/dev/null || true
-    fi
-    
+    sudo rm -f "$SERVICE_FILE" 2>/dev/null
+    sudo systemctl daemon-reload 2>/dev/null
     echo "${YELLOW}Startup disabled.${RESET}"
 }
 
-case "${1:-}" in
+case "${1:-run}" in
     startup) cmd_startup ;;
-    "")      run_daemon ;;
-    *)       echo "Usage: $0 [startup]"; exit 1 ;;
+    stop)    _startup_disable ;;
+    status)  sudo systemctl status "$SERVICE_NAME" 2>/dev/null || echo "service not installed" ;;
+    sync)    ensure_bridge; sync_desktops; sync_icons; heartbeat ;;
+    run|"")  run_daemon ;;
+    *)       echo "Usage: $0 {startup|stop|status|sync}" ;;
 esac
