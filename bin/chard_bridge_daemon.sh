@@ -479,7 +479,7 @@ SERVICE_EOF
     sudo systemctl enable --now "$SERVICE_NAME"
     sudo systemctl --no-pager status "$SERVICE_NAME" 2>/dev/null | head -8
     echo
-    echo "${GREEN}${BOLD}Startup enabled.${RESET} one service, one instance."
+    echo "${GREEN}${BOLD}Startup enabled.${RESET}"
     echo
 }
 
