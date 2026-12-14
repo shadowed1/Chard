@@ -7,6 +7,7 @@ and the crostini registry has EXACTLY ONE entry whose startup_wm_class equals <W
   chard_steam_icons            derive + probe + write (the usual case)
   chard_steam_icons --build    derive from the installed library only
   chard_steam_icons --probe    only look at windows that are open now
+  chard_steam_icons --force    rebuild the icon sets even when nothing changed
   chard_steam_icons --list     print the recorded identities
   chard_steam_icons --quiet    keep the output short
 """
@@ -33,6 +34,7 @@ if "--list" in sys.argv:
     MODE = "list"
 if "--icons" in sys.argv:
     MODE = "icons"
+FORCE = "--force" in sys.argv
 
 SHAPE = "disc"
 if "--square" in sys.argv:
@@ -131,6 +133,15 @@ def slug(text):
     return re.sub(r"[^a-z0-9]", "", str(text).lower())
 
 
+def manifest_sig(home, appid):
+    """ cheap change-detection for one title"""
+    path = os.path.join(home, "steamapps", "appmanifest_%s.acf" % appid)
+    try:
+        return "%s:%d" % (appid, int(os.path.getmtime(path)))
+    except OSError:
+        return "%s:0" % appid
+
+
 def read_manifests(home):
     apps = []
     for path in sorted(glob.glob(os.path.join(home, "steamapps", "appmanifest_*.acf"))):
@@ -180,7 +191,19 @@ def binaries(root):
 
 
 def derive_identity(app, home):
-    """Best WM_CLASS guess"""
+    """Best WM_CLASS for an installed Steam title, without launching it.
+
+    Ash matches a window by the WM_CLASS *class* string that sommelier reports.
+    A native Linux build names its window after the executable (hl_linux,
+    SuperMeatBoy, KSP.x86_64). A Windows build run through Proton has no Linux
+    executable at all, and wine names the window after Steam's launcher:
+    "steam_app_<appid>" (verified with xprop on Noita). Guessing the .exe
+    basename for those gives a class that can never match, and Ash falls back
+    to an anonymous tile - the grey cube.
+
+    So: if the install folder contains a real ELF, use its basename. If it
+    contains only PE files, the class is steam_app_<appid>.
+    """
     name = app["name"]
     gameslug = slug(name)
     root = os.path.join(home, "steamapps", "common", app["installdir"])
@@ -188,8 +211,12 @@ def derive_identity(app, home):
     if not cands:
         return "steam_app_%s" % app["appid"], "guess"
 
+    native = [(fn, kind, path) for fn, kind, path in cands if kind == "elf"]
+    if not native:
+        return "steam_app_%s" % app["appid"], "proton"
+
     scored = []
-    for fn, kind, path in cands:
+    for fn, kind, path in native:
         if any(word in fn.lower() for word in SKIP_WORDS):
             continue
         base = slug(fn.split(".")[0])
@@ -201,8 +228,6 @@ def derive_identity(app, home):
             score = 5
         elif os.path.isdir(os.path.join(os.path.dirname(path), fn.split(".")[0] + "_Data")):
             score = 4
-        elif kind == "pe":
-            score = 2
         else:
             score = 1
         scored.append((score, os.path.getsize(path), fn))
@@ -420,7 +445,21 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
     picked = art_source(home, appid, stem)
     if picked is None:
         return None
-    _, path, im, kind = picked
+    _, source, im, kind = picked
+
+    stamp = os.path.join(ICON_STAGE, stem, ".built")
+    params = "%s|%s|%s|%s|%d|%d" % (SHAPE, ZOOM, str(FILL), INSIDE,
+                                    int(os.path.getmtime(source)),
+                                    os.path.getsize(source))
+    if (not FORCE and os.path.isfile(stamp) and
+            all(os.path.isfile(os.path.join(ICON_STAGE, stem, "%d.png" % s))
+                for s in ICON_SIZES)):
+        try:
+            if open(stamp).read().strip() == params:
+                return kind, source, 0
+        except OSError:
+            pass
+
     try:
         os.makedirs(ICON_STAGE, exist_ok=True)
         im.convert("RGBA").save(os.path.join(ICON_STAGE, stem, "source.png"))
@@ -442,11 +481,34 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
                 written += 1
             except OSError:
                 pass
-    return kind, path, written
+    if written:
+        try:
+            with open(stamp, "w") as fh:
+                fh.write(params)
+        except OSError:
+            pass
+    return kind, source, written
+
+
+def steam_running():
+    """Is a Steam client or Steam game window live right now?"""
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open("/proc/%s/comm" % entry, "r", errors="ignore") as fh:
+                comm = fh.read().strip().lower()
+            if comm in ("steam", "steamwebhelper"):
+                return True
+        except OSError:
+            continue
+    return False
 
 
 def running_windows():
-    """appid -> WM_CLASS class"""
+    """appid -> WM_CLASS class, from windows that are open right now."""
+    if not steam_running():
+        return {}
     if not os.environ.get("DISPLAY"):
         os.environ["DISPLAY"] = ":0"
     try:
@@ -487,7 +549,8 @@ def load_map():
             if len(parts) >= 2:
                 out[parts[0]] = {"wmclass": parts[1],
                                  "name": parts[2] if len(parts) > 2 else "",
-                                 "source": parts[3] if len(parts) > 3 else "derived"}
+                                 "source": parts[3] if len(parts) > 3 else "derived",
+                                 "sig": parts[4] if len(parts) > 4 else ""}
     return out
 
 
@@ -497,8 +560,9 @@ def save_map(mapping):
         with open(MAP_FILE, "w") as fh:
             for appid in sorted(mapping, key=lambda a: int(a) if a.isdigit() else 0):
                 entry = mapping[appid]
-                fh.write("%s\t%s\t%s\t%s\n" % (appid, entry["wmclass"],
-                                              entry["name"], entry["source"]))
+                fh.write("%s\t%s\t%s\t%s\t%s\n" % (appid, entry["wmclass"],
+                                              entry["name"], entry["source"],
+                                              entry.get("sig", "")))
     except OSError as exc:
         print(f"{RED}could not write {MAP_FILE}: {exc}{RESET}")
 
@@ -582,6 +646,62 @@ def write_desktop(appid, name, wmclass):
     except OSError:
         pass
 
+def set_wmclass(path, identity):
+    try:
+        text = open(path).read()
+    except OSError:
+        return False
+    if "StartupWMClass=" in text:
+        new = re.sub(r"StartupWMClass=.*", "StartupWMClass=" + identity, text, count=1)
+    else:
+        new = text.rstrip("\n") + "\nStartupWMClass=" + identity + "\n"
+    if new == text:
+        return False
+    try:
+        with open(path, "w") as fh:
+            fh.write(new)
+        return True
+    except OSError:
+        return False
+
+
+def dedupe_wmclasses(mapping):
+    """Ash needs every StartupWMClass to be unique
+    """
+    claims = {}
+    for path in glob.glob(os.path.join(USER_APPS, "*.desktop")):
+        try:
+            text = open(path, errors="ignore").read()
+        except OSError:
+            continue
+        if "steam://rungameid/" not in text:
+            continue
+        m = re.search(r"StartupWMClass=(.*)", text)
+        wm = (m.group(1).strip() if m else "").lower()
+        if not wm or wm.startswith("chard-no-match"):
+            continue
+        claims.setdefault(wm, []).append(path)
+
+    fixed = 0
+    for wm, paths in claims.items():
+        if len(paths) < 2:
+            continue
+        def installed(path):
+            m = re.search(r"rungameid/(\d+)", open(path, errors="ignore").read())
+            return bool(m and m.group(1) in mapping)
+        paths.sort(key=lambda p: (not installed(p), p))
+        for path in paths[1:]:
+            identity = "chard-no-match-%s" % slug(entry_name(path))
+            if set_wmclass(path, identity):
+                fixed += 1
+            stub = os.path.join(DESKTOPS, "chard-" + os.path.basename(path))
+            if os.path.exists(stub):
+                set_wmclass(stub, identity)
+        note("%s: %d shortcut(s) share a WM_CLASS, defanged the uninstalled ones"
+            % (wm, len(paths) - 1))
+    return fixed
+
+
 def main():
     home = steam_home()
     if not home:
@@ -614,15 +734,21 @@ def main():
 
     for app in apps:
         appid = app["appid"]
-        entry = mapping.get(appid, {"wmclass": "", "name": app["name"], "source": "guess"})
+        sig = manifest_sig(home, appid)
+        entry = mapping.get(appid, {"wmclass": "", "name": app["name"], "source": "guess",
+                                    "sig": ""})
         entry["name"] = app["name"]
         if appid in observed:
             entry["wmclass"] = observed[appid]
             entry["source"] = "observed"
+            entry["sig"] = sig
         elif entry["source"] == "observed":
+            pass
+        elif entry["sig"] == sig and entry.get("wmclass") and not FORCE:
             pass
         else:
             entry["wmclass"], entry["source"] = derive_identity(app, home)
+            entry["sig"] = sig
         mapping[appid] = entry
 
     for appid, ident in observed.items():
@@ -657,6 +783,8 @@ def main():
     save_map(mapping)
     for appid, entry in mapping.items():
         write_desktop(appid, entry.get("name", ""), entry["wmclass"])
+    if MODE in ("all", "build", "probe"):
+        dedupe_wmclasses(mapping)
 
     note(f"{CYAN}{BOLD}Steam shelf identities{RESET}  ({len(mapping)} titles)")
     colours = {"observed": GREEN, "derived": BLUE, "guess": YELLOW,
