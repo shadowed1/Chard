@@ -1,4 +1,5 @@
 #!/bin/bash
+chard_bridge_daemon stop 2>/dev/null
 sudo pkill -x chard_bridge_daemon 2>/dev/null
 sudo systemctl stop chard_bridge_daemon.service chard-bridge-daemon.service 2>/dev/null
 sudo wget -O /bin/chard_bridge_daemon https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_bridge_daemon.sh
