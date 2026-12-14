@@ -434,7 +434,7 @@ Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced 
 - *Saragon* - Providing documentation and suggestions.
 - *Zhil* - Sending documentation for XFCE4 theme ideas.
 - *Sebanc* - Helping me move from Gentoo to Arch and enabling audio for Arch.
-- *days* - Helping fix audio issues with Wine, chard_garcon, enabled mouse capture/lock, isolating Steam Remote Play issues, GPU Screen Recorder, reporting bugs, creating proot syntax that I struggle with, and much much more. 
+- *[days](https://github.com/iamda-y)* - Helping fix audio issues with Wine, chard_garcon, enabled mouse capture/lock, isolating Steam Remote Play issues, GPU Screen Recorder, helping implement     Vulkan for ARM64, implemented procedure for ARM64 virtio support, reporting bugs, creating proot syntax that I struggle with, and much much more. 
 - *WeirdTreeThing* - Help with further supporting pipewire support with their vast audio knowledge. Great ideas for ARM64 GPU acceleration.
 - *C0d1ngR4bb1t* - Created and tested syntax for external USB support.
 - *gd_minecraft_programmer* - Created and tested syntax to support ChromeOS 103 and older.
@@ -448,4 +448,4 @@ Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced 
 - *NotRx* - Bug reports for Arch.
 - *LolWRLD* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
 - *envelopMK* - Finding how to enable PS5 controllers in Chard.
-- *krousseau19* - Setting up Vulkan support for Mali GPU's and testing a ton of software for ARM64.
+- *[krousseau19](https://github.com/krousseau19)* - Setting up Vulkan support for Mali GPU's and testing a ton of software for ARM64.
