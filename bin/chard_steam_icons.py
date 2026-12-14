@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
 """chard_steam_icons - give every Steam window a shelf identity Ash can resolve.
 
-Ash only matches a window when sommelier reports org.chromium.guest_os.<vm>.wmclass.<WM_CLASS>
-and the crostini registry has EXACTLY ONE entry whose startup_wm_class equals <WM_CLASS>. A Steam window's WM_CLASS is the name of the game binary
+- Ash only matches a window when sommelier reports org.chromium.guest_os.<vm>.wmclass.<WM_CLASS>
+- Crostini's registry has EXACTLY ONE entry whose startup_wm_class equals <WM_CLASS>
+- A Steam window's WM_CLASS is the name of the game binary (hopefully)
 
-  chard_steam_icons            derive + probe + write (the usual case)
-  chard_steam_icons --build    derive from the installed library only
-  chard_steam_icons --probe    only look at windows that are open now
-  chard_steam_icons --force    rebuild the icon sets even when nothing changed
-  chard_steam_icons --list     print the recorded identities
-  chard_steam_icons --quiet    keep the output short
+  chard_steam_icons                                  derive + probe + write (the usual case)
+  chard_steam_icons --build                          derive from the installed library only
+  chard_steam_icons --probe                          only look at windows that are open now
+  chard_steam_icons --force                          rebuild the icon sets even when nothing changed
+  chard_steam_icons --fill=none|edge|RRGGBB|shelf    how the corners outside the disc are painted
+  chard_steam_icons --zoom=1.2                       magnify the artwork before clipping to the circle
+  chard_steam_icons --list                           print the recorded identities
+  chard_steam_icons --quiet                          keep the output short
 """
 
 import glob
@@ -48,18 +51,20 @@ for arg in sys.argv:
         except (IndexError, ValueError):
             pass
 
-FILL = "edge"
+FILL = "none"
 for arg in sys.argv:
     if arg.startswith("--fill"):
         value = arg.split("=", 1)[1] if "=" in arg else "edge"
         if value in ("none", "transparent", "clear"):
-            FILL = None
-            continue
-        try:
-            value = value.lstrip("#")
-            FILL = tuple(int(value[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
-        except (IndexError, ValueError):
-            pass
+            FILL = "none"
+        elif value in ("edge", "shelf"):
+            FILL = value
+        else:
+            try:
+                value = value.lstrip("#")
+                FILL = tuple(int(value[i:i + 2], 16) for i in (0, 2, 4)) + (255,)
+            except (IndexError, ValueError):
+                pass
 
 RED, GREEN, YELLOW, BLUE, CYAN, BOLD, RESET = (
     "\033[31m", "\033[32m", "\033[33m", "\033[34m", "\033[36m", "\033[1m", "\033[0m"
@@ -134,7 +139,7 @@ def slug(text):
 
 
 def manifest_sig(home, appid):
-    """ cheap change-detection for one title"""
+    """ detection for one title"""
     path = os.path.join(home, "steamapps", "appmanifest_%s.acf" % appid)
     try:
         return "%s:%d" % (appid, int(os.path.getmtime(path)))
@@ -194,15 +199,14 @@ def derive_identity(app, home):
     """Best WM_CLASS for an installed Steam title, without launching it.
 
     Ash matches a window by the WM_CLASS *class* string that sommelier reports.
-    A native Linux build names its window after the executable (hl_linux,
-    SuperMeatBoy, KSP.x86_64). A Windows build run through Proton has no Linux
+    A native Linux build names its window after the executable.
+    
+    A Windows build run through Proton has no Linux
     executable at all, and wine names the window after Steam's launcher:
-    "steam_app_<appid>" (verified with xprop on Noita). Guessing the .exe
-    basename for those gives a class that can never match, and Ash falls back
-    to an anonymous tile - the grey cube.
-
-    So: if the install folder contains a real ELF, use its basename. If it
-    contains only PE files, the class is steam_app_<appid>.
+    "steam_app_<appid>"
+    
+    If the install folder contains a real ELF, it uses the basename
+    If it contains only PE files, the class is steam_app_<appid>
     """
     name = app["name"]
     gameslug = slug(name)
@@ -314,7 +318,12 @@ def ring_colour(im):
     r //= total; g //= total; b //= total
     if (r + g + b) / 3.0 > 170:
         return STEAM_BG + (255,)
-    return (max(r - 30, 10), max(g - 30, 10), max(b - 30, 10), 255)
+    r = max(r - 30, 10); g = max(g - 30, 10); b = max(b - 30, 10)
+    if (r + g + b) / 3.0 > 110:
+        r = (r + STEAM_BG[0]) // 2
+        g = (g + STEAM_BG[1]) // 2
+        b = (b + STEAM_BG[2]) // 2
+    return (r, g, b, 255)
 
 
 def disc_icon(im, size):
@@ -356,10 +365,10 @@ def disc_icon(im, size):
 
     if FILL == "edge":
         corner = ring_colour(im)
-    elif FILL is None:
-        corner = (0, 0, 0, 0)
+    elif FILL == "shelf":
+        corner = STEAM_BG + (255,)
     else:
-        corner = FILL
+        corner = (0, 0, 0, 0)
     out = Image.new("RGBA", (size, size), corner)
     out.paste(im, (0, 0), mask)
     return out
@@ -491,7 +500,7 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
 
 
 def steam_running():
-    """Is a Steam client or Steam game window live right now?"""
+    """Steam detection"""
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
             continue
