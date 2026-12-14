@@ -64,27 +64,22 @@ fi
 
 echo "${RESET}${BLUE}" 
 echo "                           Downloading to: ${BOLD}$DISPLAY_PATH"
-echo "${RESET}" 
 
 curl -L "$URL" -o "$DOWNLOAD_DIR/Chard_Installer" || {
     echo "${RED}Download failed. ${RESET}"
-    exit 1
 }
 
-echo "        ${RED}For ChromeOS users ensure you opened crosh (ctrl-alt-t) and ran: ${RESET}"
+echo "        	   ${RESET}${RED}For ChromeOS users ensure you opened crosh (ctrl-alt-t) and ran: ${RESET}"
+echo "${BOLD}${RED}				     shell --isolated ${RESET}"
 echo
-echo "${BOLD}${RED}			shell --isolated ${RESET}"
-echo
-echo "${YELLOW} 	Copy paste and run the commands below: ${RESET} "
+echo "${YELLOW} 			     Copy paste and run the commands below: ${RESET} "
 
 RUN_USER="${CHARD_USER:-$USER}"
 
 if find /home/chronos/user -maxdepth 1 -type d -name MyFiles >/dev/null 2>&1; then
     echo
-    echo "${GREEN}${BOLD}ChromeOS install${RESET}"
+    #echo "${GREEN}${BOLD}ChromeOS install${RESET}"
     echo
-    echo "${YELLOW}If using crew-sudo, please uninstall it and use Sudocrosh instead.${RESET}"
-    echo "${CYAN}Run these commands in VT-2 logged in as chronos (or in crosh with sudo enabled):${RESET}"
     echo "${BLUE}${BOLD}"
     echo "cd"
     echo "sudo mv Chard_Installer /usr/local"
