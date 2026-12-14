@@ -71,11 +71,11 @@ curl -L "$URL" -o "$DOWNLOAD_DIR/Chard_Installer" || {
     exit 1
 }
 
-echo "          ${RED}For ChromeOS users - CTRL-ALT-BACK exits VT-2 and CTRL-ALT-REFRESH enters VT-2! ${RESET}"
-echo "   ${YELLOW}Run the commands below with ${RESET}${CYAN}${BOLD}sudo in crosh (not enabled by default)${RESET}${YELLOW} or ${RESET}${MAGENTA}VT-2 logged in as ${BOLD}chronos${RESET}${YELLOW}:${RESET}"
-echo "               ${BLUE}CTRL-ALT-REFRESH enters VT-2.${RESET} ${CYAN}CTRL-ALT-BACK returns to ChromeoS.${RESET}"
+echo "        ${RED}For ChromeOS users ensure you opened crosh (ctrl-alt-t) and ran: ${RESET}"
 echo
+echo "${BOLD}${RED}			shell --isolated ${RESET}"
 echo
+echo "${YELLOW} 	Copy paste and run the commands below: ${RESET} "
 
 RUN_USER="${CHARD_USER:-$USER}"
 
