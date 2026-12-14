@@ -341,7 +341,9 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
                     fi
                 fi
             fi
-            stage_set "$icon"
+            if ! ls "$STAGE/$icon/128.png" >/dev/null 2>&1; then
+                stage_set "$icon"
+            fi
             printf "  ${GREEN}%-42s${RESET} ${BLUE}%s${RESET} icon: %s\n" "$gname" "$appid" "$icon"
 
             wmclass=$(awk -F'\t' -v a="$appid" '$1==a {print $2; exit}' \
