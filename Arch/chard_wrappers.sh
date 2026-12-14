@@ -1035,7 +1035,7 @@ Exec=/bin/chard_garcon %u
 Terminal=false
 Icon=chrome
 Categories=Network;WebBrowser;
-MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/about;x-scheme-handler/unknown;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;x-scheme-handler/about;x-scheme-handler/unknown;x-scheme-handler/roblox;x-scheme-handler/roblox-player;x-scheme-handler/roblox-studio;x-scheme-handler/roblox-studio-auth;application/x-roblox-place;application/x-roblox-model;application/x-roblox-rbxm;application/x-roblox-rbxl;application/x-roblox-rbxlx;application/x-roblox-rbxmx;
 EOF
 
 sudo update-desktop-database /usr/share/applications
@@ -1130,5 +1130,5 @@ Exec=/bin/chard_flatpak run org.vinegarhq.Sober %u
 Terminal=false
 Categories=Game;
 StartupNotify=true
-MimeType=x-scheme-handler/roblox;x-scheme-handler/roblox-player;
+x-scheme-handler/roblox;x-scheme-handler/roblox-player;x-scheme-handler/roblox-studio;x-scheme-handler/roblox-studio-auth;application/x-roblox-place;application/x-roblox-model;application/x-roblox-rbxm;application/x-roblox-rbxl;application/x-roblox-rbxlx;application/x-roblox-rbxmx;
 EOF
