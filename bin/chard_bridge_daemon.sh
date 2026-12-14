@@ -1,5 +1,5 @@
 #!/bin/bash
-# By shadowed1
+# shadowed1
 # chard_bridge_daemon - runs inside Crostini (the Termina/penguin VM)
 
 RED=$'\033[31m'
@@ -82,7 +82,6 @@ heartbeat() {
 
 sync_desktops() {
     local changed=0
-
     for df in "$DESKTOPS_SRC"/*.desktop; do
         [ -f "$df" ] || continue
         grep -q 'CHARD-STUB' "$df" 2>/dev/null || continue
