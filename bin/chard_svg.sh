@@ -5,6 +5,7 @@
 # chard_svg steam      Steam library only
 # chard_svg --force    rewrite icons that already exist
 # Thanks for Days for the early documentation!
+# inkscape is now needed but a command is included to install it. 
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
