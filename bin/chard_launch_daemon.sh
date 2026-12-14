@@ -299,8 +299,14 @@ if [ "$ONCE" != "1" ]; then
     echo "${CYAN}[chard_launch_daemon] DISPLAY=$DISPLAY watching $WATCH_DIR ${RESET}"
     if [ -f "$REGISTRY" ]; then
         echo "${GREEN}[chard_launch_daemon] registry loaded: $(wc -l < "$REGISTRY") shortcuts ${RESET}"
+        echo
+        echo "${YELLOW}Press [ENTER] to continue${RESET}"
+        echo
     else
         echo "${YELLOW}[chard_launch_daemon] no .chard_registry yet - run chard_shortcut in the ChromeOS shell ${RESET}"
+        echo
+        echo "${YELLOW}Press [ENTER] to continue${RESET}"
+        echo
     fi
     if [ -n "${ALIASES[@]}" ] 2>/dev/null; then
         echo "${GREEN}[chard_launch_daemon] loaded ${#ALIASES[@]} aliases ${RESET}"
