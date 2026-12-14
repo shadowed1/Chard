@@ -79,6 +79,7 @@ if [ "$MODE" != "steam" ]; then
     echo "${CYAN}Processing scalable icons${RESET}"
     echo
 fi
+svg_seen=0
 
 icon_dest() {
     local root="$1" size="$2" stem="$3" dir
@@ -135,6 +136,20 @@ stage_set() {
     local stem="$1" dir="$2"
     local outdir="$STAGE/$stem"
     mkdir -p "$outdir" 2>/dev/null || return 0
+    sig=""
+    for root in "${ICON_ROOTS[@]}"; do
+        for size in 256 128 96; do
+            f="$root/${size}x${size}/apps/$stem.png"
+            [ -f "$f" ] && sig="$sig$(md5sum "$f" 2>/dev/null | cut -d' ' -f1)"
+        done
+    done
+    f="$ICONS_PIXMAPS/$stem.png"
+    [ -f "$f" ] && sig="$sig$(md5sum "$f" 2>/dev/null | cut -d' ' -f1)"
+    if [ -n "$sig" ] && [ -f "$outdir/128.png" ] && [ -f "$outdir/.staged" ] &&
+       [ "$(cat "$outdir/.staged" 2>/dev/null)" = "$sig" ]; then
+        return 0
+    fi
+    staged_new=1
 
     if [ "$HAS_PIL" = "1" ]; then
         python3 - "$stem" "$STAGE" "$SIZES" "${ICON_ROOTS[@]}" "$ICONS_PIXMAPS" <<'PY'
@@ -174,6 +189,9 @@ for size in sizes:
     except OSError:
         pass
 PY
+        if [ -n "$sig" ]; then
+            echo "$sig" > "$outdir/.staged" 2>/dev/null || true
+        fi
         return 0
     fi
 
@@ -187,6 +205,9 @@ PY
         [ -f "$src" ] || src="$ICONS_PIXMAPS/$stem.png"
         [ -f "$src" ] && { cp "$src" "$outdir/$size.png" 2>/dev/null && n=$((n+1)); }
     done
+    if [ -n "$sig" ]; then
+        echo "$sig" > "$outdir/.staged" 2>/dev/null || true
+    fi
     return $n
 }
 
@@ -195,6 +216,10 @@ if [ "$MODE" != "steam" ]; then
         for d in "$root/scalable/apps" "$root/scalable"; do
             [ -d "$d" ] || continue
             while IFS= read -r -d '' svg; do
+                svg_seen=$((svg_seen + 1))
+                if [ $((svg_seen % 15)) = 0 ]; then
+                    printf "\r  scanned %d scalable icons (%d converted so far)" "$svg_seen" "$converted"
+                fi
                 already_processed=$(grep -Fxq "$svg" "$PROCESSED_FILE" && echo 1 || echo 0)
                 if [ "$already_processed" = "1" ]; then
                     stage_set "$icon_name" 2>/dev/null || true
@@ -216,9 +241,11 @@ if [ "$MODE" != "steam" ]; then
         done
     done
 
+    printf "\n  ${CYAN}scanned %d scalable icon(s)${RESET}\n" "$svg_seen"
     echo
     echo "${CYAN}Normalising existing sized icons...${RESET}"
-
+    checked=0
+    needed=0
     declare -A SEEN_STEMS
     for root in "${ICON_ROOTS[@]}"; do
         for size in $SIZES; do
@@ -236,12 +263,17 @@ if [ "$MODE" != "steam" ]; then
                     [ -f "$root/${s}x${s}/apps/$stem.png" ] ||                     [ -f "$HOME/.local/share/icons/hicolor/${s}x${s}/apps/$stem.png" ] ||                     missing=$((missing + 1))
                 done
 
+                checked=$((checked + 1))
                 if [ "$missing" = "0" ]; then
                     stage_set "$stem"
+                    if [ $((checked % 20)) = 0 ]; then
+                        printf "\r  %d icon stems checked, %d need sizes" "$checked" "$needed"
+                    fi
                     continue
                 fi
 
-                printf "  ${YELLOW}%-40s${RESET} ${GREEN}->${RESET} %d missing sizes\n" "$stem" "$missing"
+                needed=$((needed + 1))
+                printf "\r  %-40s %d missing sizes\n" "$stem" "$missing"
 
                 if [ "$HAS_PIL" = "1" ]; then
                     python3 - "$root" "$stem" "$SIZES" <<'PY'
@@ -291,6 +323,7 @@ PY
         [ -f "$pm" ] || continue
         stage_set "$(basename "$pm" .png)"
     done
+    printf "\n  ${CYAN}checked %d icon stems, normalised %d of them${RESET}\n" "$checked" "$needed"
 fi
 
 if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
@@ -366,13 +399,35 @@ StartupWMClass=$wmclass
 ENTRY
                 steam_done=$((steam_done + 1))
                 printf "  ${MAGENTA}created shortcut:${RESET} ${BOLD}%s${RESET}\n" "$gname"
-            elif ! grep -q "^StartupWMClass=$wmclass$" "$desktop"; then
-                if grep -q '^StartupWMClass=' "$desktop"; then
-                    sed -i "s/^StartupWMClass=.*/StartupWMClass=$wmclass/" "$desktop"
-                else
-                    printf "StartupWMClass=%s\n" "$wmclass" >> "$desktop"
+            else
+                fixed=""
+                if ! grep -q "^Icon=$icon$" "$desktop"; then
+                    if grep -q '^Icon=' "$desktop"; then
+                        sed -i "s|^Icon=.*|Icon=$icon|" "$desktop"
+                    else
+                        printf "Icon=%s\n" "$icon" >> "$desktop"
+                    fi
+                    fixed="icon"
                 fi
-                printf "  ${YELLOW}%-42s${RESET} ${BLUE}StartupWMClass -> %s${RESET}\n" "$gname" "$wmclass"
+                if ! grep -q '^Exec=chard_steam steam://rungameid/' "$desktop"; then
+                    if grep -q '^Exec=' "$desktop"; then
+                        sed -i "s|^Exec=.*|Exec=chard_steam steam://rungameid/$appid|" "$desktop"
+                    else
+                        printf "Exec=chard_steam steam://rungameid/%s\n" "$appid" >> "$desktop"
+                    fi
+                    fixed="${fixed}+exec"
+                fi
+                if ! grep -q "^StartupWMClass=$wmclass$" "$desktop"; then
+                    if grep -q '^StartupWMClass=' "$desktop"; then
+                        sed -i "s/^StartupWMClass=.*/StartupWMClass=$wmclass/" "$desktop"
+                    else
+                        printf "StartupWMClass=%s\n" "$wmclass" >> "$desktop"
+                    fi
+                    fixed="${fixed}+wmclass"
+                fi
+                if [ -n "$fixed" ]; then
+                    printf "  ${YELLOW}%-42s${RESET} ${BLUE}repaired %s${RESET}\n" "$gname" "$fixed"
+                fi
             fi
         done
     else
