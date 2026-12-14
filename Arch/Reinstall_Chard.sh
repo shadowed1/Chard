@@ -614,6 +614,7 @@ done
     END { printf "%d", max + 0.5 }
     ')
 
+	echo
     echo "${BLUE}Detected maximum refresh rate: ${BOLD}${MAX_FPS}Hz${RESET}"
 
     sudo tee "$CHARD_ROOT/bin/chard_Xwayland" >/dev/null <<EOF
