@@ -643,6 +643,7 @@ if [[ "$CMD" == "run" ]]; then
                 "--device=dri" \
                 "${VK_ARGS[@]}" \
                 "${SW_ARGS[@]}" \
+                "--nosocket=wayland" \
                 "--env=WAYLAND_DISPLAY=wayland-0" \
                 "--env=QT_QPA_PLATFORM=wayland" \
                 "--env=DISPLAY=${DISPLAY:-:0}" \
