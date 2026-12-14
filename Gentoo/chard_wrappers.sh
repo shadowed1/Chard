@@ -174,6 +174,7 @@ EOF
 
 sudo chmod +x "/bin/chard_thunderbird"
 
+# This wrapper allows us to run gedit gui text editor in safe mode without Sommelier
 sudo tee "/bin/chard_gedit" >/dev/null <<'EOF'
 #!/bin/bash
 CHARD_HOME=$(cat /.chard_home)
@@ -207,6 +208,9 @@ Terminal=false
 StartupNotify=true
 EOF
 
+# Removing the (Chard) icons as they should no longer be needed.
+sudo rm ~/.local/share/applications/firefox-chard.desktop 2>/dev/null
+
 sudo tee /usr/share/applications/chard-blender.desktop > /dev/null << 'EOF'
 [Desktop Entry]
 Name=Blender
@@ -223,6 +227,10 @@ MimeType=application/x-blender;
 StartupWMClass=Blender
 EOF
 
+
+# Removing the (Chard) icons as they should no longer be needed.
+sudo rm /usr/share/applications/chard-blender.desktop 2>/dev/null
+
 sudo tee /usr/share/applications/chard-tor.desktop > /dev/null << 'EOF'
 [Desktop Entry]
 Version=1.0
@@ -235,6 +243,9 @@ StartupNotify=true
 StartupWMClass=torbrowser
 Categories=Network;WebBrowser;
 EOF
+
+# Removing the (Chard) icons as they should no longer be needed.
+sudo rm /usr/share/applications/chard-tor.desktop 2>/dev/null
 
 sudo tee /usr/share/applications/chard-gparted.desktop > /dev/null << 'EOF'
 [Desktop Entry]
@@ -250,6 +261,9 @@ Keywords=Partition;
 StartupNotify=true
 EOF
 
+# Removing the (Chard) icons as they should no longer be needed.
+sudo rm /usr/share/applications/chard-gparted.desktop 2>/dev/null
+
 sudo tee /usr/share/applications/chard-thunderbird.desktop > /dev/null << 'EOF'
 [Desktop Entry]
 Version=1.0
@@ -264,6 +278,9 @@ Categories=Network;Email;
 MimeType=x-scheme-handler/mailto;
 EOF
 
+# Removing the (Chard) icons as they should no longer be needed.
+sudo rm /usr/share/applications/chard-thunderbird.desktop 2>/dev/null
+
 sudo tee /usr/share/applications/chard-prismlauncher.desktop > /dev/null << 'EOF'
 [Desktop Entry]
 Version=1.0
@@ -276,6 +293,9 @@ StartupNotify=true
 StartupWMClass=prismlauncher
 Categories=Game;
 EOF
+
+# Removing the (Chard) icons as they should no longer be needed.
+sudo rm /usr/share/applications/chard-prismlauncher.desktop 2>/dev/null
 
 sudo tee /usr/share/applications/chard-steam.desktop > /dev/null << 'EOF'
 [Desktop Entry]
@@ -290,6 +310,8 @@ StartupWMClass=steam
 Categories=Network;FileTransfer;Game;
 MimeType=x-scheme-handler/steam;x-scheme-handler/steamlink;
 EOF
+
+sudo rm /usr/share/applications/chard-steam.desktop 2>/dev/null
 
 sudo tee /bin/chard_steam >/dev/null <<'EOF'
 #!/bin/bash
@@ -347,6 +369,9 @@ Categories=Game;
 Terminal=false
 StartupNotify=true
 EOF
+
+# Not needed
+sudo rm -rf ~/.local/share/applications/steam-chard.desktop
 
 sudo tee "/bin/chard_xfce4" >/dev/null <<'EOF'
 #!/bin/bash
