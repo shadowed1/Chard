@@ -307,14 +307,26 @@ install_icons() {
     sig=$(icon_signature "$staged_dir")
     stamp="$SHARED/.icon_stamp/$app_id"
 
+    local crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
+    local mirror_big="$staged_dir/256-square.png"
+    [ -f "$mirror_big" ] || mirror_big="$staged_dir/256.png"
+    local mirror_mid="$staged_dir/128-square.png"
+    [ -f "$mirror_mid" ] || mirror_mid="$staged_dir/128.png"
+
+    if [ -d "$crostini_dir" ]; then
+        sudo chmod 755 "$crostini_dir" 2>/dev/null
+    fi
+
     cached=0
     for size in $ICON_SIZES; do
         exists_root "$icon_dir/$size.png" && cached=$((cached + 1))
     done
+    cmode=$(sudo stat -c "%a" "$crostini_dir" 2>/dev/null || echo 0)
     if [ "$FORCE" != "1" ] && [ "$sig" != "none" ] && [ -f "$stamp" ] &&
        [ "$(cat "$stamp")" = "$sig" ] && [ "$cached" = "$want" ] &&
        files_match "$staged_dir/128.png" "$icon_dir/128.png" &&
-       [ -f "$CHRONOS_USER_DIR/crostini.icons/$app_id/icon_100p.png" ]; then
+       files_match "$mirror_mid" "$crostini_dir/icon_100p.png" &&
+       [ "$cmode" != "644" ]; then
         echo "0 $cached"
         return
     fi
@@ -324,8 +336,6 @@ install_icons() {
             src="$staged_dir/$size.png"
             [ -f "$src" ] || continue
             sync_icon "$src" "$icon_dir/$size.png" && new=$((new + 1))
-            # Ash prefers mask_<size>.png; hand it the same disc so it never
-            # falls back to a generic white circle for a running window.
             sync_icon "$src" "$icon_dir/mask_$size.png"
             install_file_plain "$src" "$shared_icon_dir/$size.png"
             install_file_plain "$src" "$shared_icon_dir/mask_$size.png"
@@ -379,11 +389,12 @@ install_icons() {
     crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
     if [ -d "$CHRONOS_USER_DIR/crostini.icons" ] && [ -d "$staged_dir" ]; then
         sudo mkdir -p "$crostini_dir"
-        [ -f "$staged_dir/128.png" ] && sudo cp "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
-        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
-        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
-        sudo chmod 644 "$crostini_dir" 2>/dev/null
+        sudo chmod 755 "$crostini_dir" 2>/dev/null
+        sync_icon "$mirror_mid" "$crostini_dir/icon_100p.png"
+        sync_icon "$mirror_big" "$crostini_dir/icon_200p.png"
+        sync_icon "$mirror_big" "$crostini_dir/icon_300p.png"
         sudo chmod 644 "$crostini_dir"/*.png 2>/dev/null
+        sudo chown 1000:1000 "$crostini_dir" 2>/dev/null
     fi
 
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
@@ -416,6 +427,22 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
     fi
 fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null' EXIT
+
+STEAM_MAP="$SHARED/.chard_steam_wmclass"
+
+declare -A STEAM_CANON
+declare -A SEEN_ID
+for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLATPAK"/*.desktop; do
+    [ -f "$df" ] || continue
+    aid=$(grep -m1 '^Exec=' "$df" | sed -n 's/.*rungameid\/\([0-9][0-9]*\).*/\1/p')
+    [ -z "$aid" ] && continue
+    cur="${STEAM_CANON[$aid]}"
+    if [ -z "$cur" ]; then
+        STEAM_CANON[$aid]="$df"
+    elif grep -q '^Exec=chard_steam' "$df" && ! grep -q '^Exec=chard_steam' "$cur"; then
+        STEAM_CANON[$aid]="$df"
+    fi
+done
 
 REG_TMP="$SHARED/.chard_registry.$$.tmp"
 > "$REG_TMP"
@@ -455,25 +482,47 @@ for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLAT
     [ -z "$name" ] && name="$desktop_file_id"
     [ -z "$name" ] && name="$desktop_file_id"
 
+    if [ -n "${SEEN_ID[$desktop_file_id]}" ]; then
+        skipped=$((skipped + 1))
+        continue
+    fi
+    SEEN_ID[$desktop_file_id]=1
+
     app_id=$(generate_app_id "$desktop_file_id")
     icon_name=$(icon_basename "$icon")
+
+    appid=$(echo "$exec_line" | sed -n 's/.*rungameid\/\([0-9][0-9]*\).*/\1/p')
+    if [ -n "$appid" ]; then
+        if [ -n "${STEAM_CANON[$appid]}" ] && [ "${STEAM_CANON[$appid]}" != "$df" ]; then
+            rm -f "$SHARED/desktops/chard-${desktop_file_id}.desktop"
+            skipped=$((skipped + 1))
+            continue
+        fi
+        stem="steam_icon_$appid"
+        [ -d "$SRC/$stem" ] && icon_name="$stem"
+        map_wm=$(awk -F'\t' -v a="$appid" '$1 == a { print $2; exit }' "$STEAM_MAP" 2>/dev/null)
+        [ -n "$map_wm" ] && wm_class="$map_wm"
+    fi
+
     icons_info=$(install_icons "$icon_name" "$app_id")
     icons_new=${icons_info% *}
     icons_total=${icons_info#* }
     [ "$icons_total" = "0" ] && iconless=$((iconless+1))
 
     stub="$SHARED/desktops/chard-${desktop_file_id}.desktop"
-    if write_if_absent "$stub" << DESKTOP
+    stub_tmp="$SHARED/desktops/.tmp-chard-${desktop_file_id}.desktop"
+    cat > "$stub_tmp" << DESKTOP
+# CHARD-STUB
 [Desktop Entry]
 Type=Application
 Name=$name
-Exec=/bin/chard_bridge $desktop_file_id
+Exec=/bin/chard_bridge "$desktop_file_id"
 Icon=$icon_name
 Terminal=false
 NoDisplay=false
 StartupWMClass=$wm_class
 DESKTOP
-    then
+    if replace_if_changed "$stub_tmp" "$stub"; then
         count_new=$((count_new+1))
     else
         stubs_skipped=$((stubs_skipped+1))
