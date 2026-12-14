@@ -102,9 +102,11 @@ status_daemon() {
     pids=$(daemon_pids)
     if [ -z "$pids" ]; then
         echo "${YELLOW}[chard_launch_daemon] stopped${RESET}"
+        echo
     else
         for pid in $pids; do
             echo "${GREEN}[chard_launch_daemon] running: pid $pid${RESET}"
+            echo
         done
     fi
     #echo "${BLUE}"
