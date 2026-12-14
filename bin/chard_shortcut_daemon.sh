@@ -93,8 +93,40 @@ run_svg_in_chard() {
     fi
 }
 
+steam_sig() {
+    {
+        find "$STEAM_DIR/steamapps" -maxdepth 1 -name 'appmanifest_*.acf' \
+            -exec cat {} \; 2>/dev/null |
+            sed -n 's/.*"\(appid\|name\|installdir\)"[[:space:]]*"\([^"]*\)"/\1=\2/p'
+        find "$STEAM_DIR/steamapps" -maxdepth 1 -name 'appmanifest_*.acf' \
+            -printf '%f\n' 2>/dev/null |
+            sed -n 's/appmanifest_\([0-9]*\)\.acf/\1/p' | sort |
+            while read -r appid; do
+                [ -f "$SHARED/icons_src/steam_icon_$appid/128.png" ] || echo "missing $appid"
+            done
+    } | md5sum | cut -d' ' -f1
+}
+
+run_steam_maintenance() {
+    [ "${CHARD_AUTO_STEAM:-1}" = "1" ] || return 0
+    [ -d "$STEAM_DIR/steamapps" ] || return 0
+    [ -f "$CHARD_ROOT/bin/chard_steam_icons" ] || return 0
+
+    sigfile="$SHARED/.chard_steam_state"
+    current=$(steam_sig)
+    if [ "$current" = "$(cat "$sigfile" 2>/dev/null)" ]; then
+        return 0
+    fi
+
+    log "Steam library changed - refreshing shelf identities and disc icons"
+    timeout 300 nice -n 19 sudo chroot "$CHARD_ROOT" /bin/bash -c \
+        "HOME=/home/chronos PATH=/bin:/usr/bin /bin/chard_svg steam" >> "$LOG_FILE" 2>&1
+    echo "$current" > "$sigfile"
+}
+
 do_sync() {
     run_svg_in_chard
+    run_steam_maintenance
     if [ "$FORCE" = "1" ]; then
         sudo "$CHARD_ROOT/bin/chard_shortcut" force
     else
