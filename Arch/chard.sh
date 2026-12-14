@@ -740,7 +740,7 @@ echo
             #sudo chown -R root:audio /dev/snd 2>/dev/null
             #sudo chown -R root:root /dev/snd/by-path 2>/dev/null
             sudo chown -R root:root /run/chrome/dconf 2>/dev/null
-			sudo killall -9 chard_launch_daemon 2>/dev/null
+			chard_launch_daemon stop 2>/dev/null
             setfacl -Rb /root 2>/dev/null
             umount -l /tmp/usb_mount 2>/dev/null || true
             umount -l /dev/zram0   2>/dev/null || true
