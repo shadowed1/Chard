@@ -1,14 +1,14 @@
 #!/bin/bash
+# shadowed1
 # Run in ChromeOS shell with sudo enabled or VT-2 logged in as chronos
 # Thanks for Days for the early documentation!
 
-# chard_shortcut            -> sync all shortcuts (progress printed per app)
-# chard_shortcut check      -> what Ash can actually see, missing icons
-# chard_shortcut list       -> registered apps
-# chard_shortcut steam      -> sync, but rescan the Steam library first
-# chard_shortcut clean      -> remove every Chard stub + icon dir
-# chard_shortcut force      -> sync, overwriting files that already exist
-
+# chard_shortcut            - sync all shortcuts (progress printed per app)
+# chard_shortcut check      - what Ash can actually see, missing icons
+# chard_shortcut list       - registered apps
+# chard_shortcut steam      - sync, but rescan the Steam library first
+# chard_shortcut clean      - remove every Chard stub + icon dir
+# chard_shortcut force      - sync, overwriting files that already exist
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -172,16 +172,20 @@ if [ "$CMD" = "list" ]; then
 fi
 
 if [ "$CMD" = "check" ]; then
-    echo "${CYAN}${BOLD}Chard shortcut diagnostics${RESET}"
-    echo "----------------------------------"
-    echo "Chard root     : $CHARD_ROOT"
-    echo "Shared folder  : $SHARED"
-    echo "Staged icons   : $SRC ($(ls "$SRC" 2>/dev/null | wc -l) complete sets)"
-    echo "Ash icon store : /home/user/$U_HASH/app_service/icons"
-    echo "Stubs          : $SHARED/desktops ($(ls "$SHARED/desktops" 2>/dev/null | wc -l))"
-    echo "Registry       : $(wc -l < "$SHARED/.chard_registry" 2>/dev/null || echo 0) apps"
-
+	echo
+	echo
+    echo "${GREEN}${BOLD}					Chard Shortcut Diagnostics:	${RESET}${CYAN}${BOLD}"
     echo
+    echo "╔══════════════════════════════════════════════════════════════════════════════════════════════════╗"
+	echo "${RESET}${GREEN}${BOLD}"
+    echo "  Chard Root     ${RESET}${BOLD}${MAGENTA}:${RESET}${BLUE}${BOLD} $CHARD_ROOT"
+    echo "${RESET}${GREEN}${BOLD}  Shared Folder  ${RESET}${BOLD}${MAGENTA}:${RESET}${BLUE}${BOLD} $SHARED"
+    echo "${RESET}${GREEN}${BOLD}  Staged Icons   ${RESET}${BOLD}${MAGENTA}:${RESET}${BLUE}${BOLD} $SRC ($(ls "$SRC" 2>/dev/null | wc -l) sets)"
+    echo "${RESET}${GREEN}${BOLD}  Ash Icon Store ${RESET}${BOLD}${MAGENTA}:${RESET}${BLUE}${BOLD} /home/user/$U_HASH/app_service/icons"
+    echo "${RESET}${GREEN}${BOLD}  Desktop Stubs  ${RESET}${BOLD}${MAGENTA}:${RESET}${BLUE}${BOLD} $SHARED/desktops ($(ls "$SHARED/desktops" 2>/dev/null | wc -l))"
+    echo "${RESET}${GREEN}${BOLD}  App Registry   ${RESET}${BOLD}${MAGENTA}:${RESET}${BLUE}${BOLD} $(wc -l < "$SHARED/.chard_registry" 2>/dev/null || echo 0) apps"
+    echo "${RESET}${CYAN}${BOLD}"
+	echo "╚══════════════════════════════════════════════════════════════════════════════════════════════════╝${RESET}"
 
     queued=$(sudo ls "$SHARED/launch" 2>/dev/null | wc -l)
     if [ "$queued" -gt 0 ]; then
@@ -189,7 +193,6 @@ if [ "$CMD" = "check" ]; then
     fi
 
     echo
-    echo "${CYAN}Apps Ash cannot resolve an icon for:${RESET}"
     missing=0
     while IFS='' read -r line; do
         name=$(echo "$line" | cut -f2)
@@ -202,10 +205,11 @@ if [ "$CMD" = "check" ]; then
             missing=$((missing+1))
         fi
     done < "$SHARED/.chard_registry"
-    [ "$missing" = "0" ] && echo "  ${GREEN}every registered app has a full icon set${RESET}"
+    [ "$missing" = "0" ] && echo "${GREEN}${BOLD}All registered non-Steam apps have a detected icon set.${RESET}"
 
     echo
-    echo "${CYAN}Steam games in the library:${RESET}"
+    echo "${CYAN}${BOLD}Steam Games:${RESET}"
+    echo
     STEAM="$CHARD_ROOT/$CHARD_HOME/.local/share/Steam"
     if [ -d "$STEAM/steamapps" ]; then
         for acf in "$STEAM"/steamapps/appmanifest_*.acf; do
@@ -215,9 +219,9 @@ if [ "$CMD" = "check" ]; then
             esac
             in_reg=$(awk -F'\t' -v n="$appname" '$2 == n { found=1 } END { print found ? 1 : 0 }' "$SHARED/.chard_registry")
             if [ "$in_reg" = "1" ]; then
-                printf "  ${GREEN}%-42s${RESET} registered\n" "$appname"
+                printf "  ${GREEN}%-42s${RESET}${MAGENTA} registered\n" "$appname ${RESET}"
             else
-                printf "  ${YELLOW}%-42s${RESET} not registered - run chard_svg inside Chard\n" "$appname"
+                printf "  ${YELLOW}%-42s${RESET}${YELLOW} not registered\n" "$appname ${RESET}"
             fi
         done
     fi
@@ -252,12 +256,12 @@ if [ -f "$BASHRC" ]; then
         echo "$name=$value" >> "$ALIASES_TMP"
     done
     if replace_if_changed "$ALIASES_TMP" "$ALIASES_FILE"; then
-        echo "  $(wc -l < "$ALIASES_FILE") aliases written to .chard_aliases"
+        echo "${GREEN}  $(wc -l < "$ALIASES_FILE") aliases written to .chard_aliases ${RESET}"
     else
-        echo "  aliases unchanged - existing .chard_aliases left alone"
+        echo "${CYAN}  aliases unchanged - existing .chard_aliases left alone ${RESET}"
     fi
 else
-    echo "  No .bashrc found at $BASHRC"
+    echo "${RED}  No .bashrc found at $BASHRC ${RED}"
     rm -f "$ALIASES_TMP"
 fi
 
@@ -296,21 +300,26 @@ install_icons() {
     local icon_dir="/home/user/$U_HASH/app_service/icons/$app_id"
     local shared_icon_dir="$SHARED/icons/$app_id"
     local staged_dir="$SRC/$(echo "$icon_name" | sed -E 's/[^A-Za-z0-9._-]/-/g')"
-
     sudo mkdir -p "$icon_dir"
     sudo chmod 755 "$icon_dir"
     mkdir -p "$shared_icon_dir"
-
     local new=0 present=0 best_src=""
     local sig stamp want
+    
     want=$(echo $ICON_SIZES | wc -w)
     sig=$(icon_signature "$staged_dir")
     stamp="$SHARED/.icon_stamp/$app_id"
 
     local crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
-    local mirror_big="$staged_dir/256-square.png"
+    local mode="${CHARD_ICON_MODE:-tile}"
+    local suffix=""
+    case "$mode" in
+        square) suffix="-square" ;;
+        tile)   suffix="-tile" ;;
+    esac
+    local mirror_big="$staged_dir/256$suffix.png"
     [ -f "$mirror_big" ] || mirror_big="$staged_dir/256.png"
-    local mirror_mid="$staged_dir/128-square.png"
+    local mirror_mid="$staged_dir/128$suffix.png"
     [ -f "$mirror_mid" ] || mirror_mid="$staged_dir/128.png"
 
     if [ -d "$crostini_dir" ]; then
