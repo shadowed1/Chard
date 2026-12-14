@@ -62,7 +62,7 @@ HEARTBEAT="$CHARD_ICONS/.bridge_heartbeat"
 MANIFEST="$CHARD_ICONS/.installed_stubs"
 LAUNCH_LOG="$CHARD_ICONS/.launch_log"
 
-SERVICE_NAME="chard_bridge_daemon"
+SERVICE_NAME="chard-bridge-daemon"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 
 if [ "$(whoami)" != "root" ]; then
@@ -237,8 +237,7 @@ _startup_enable() {
     echo
     echo "${CYAN}Installing systemd service...${RESET}"
     echo
-    sudo systemctl disable --now chard-bridge-daemon.service >/dev/null 2>&1
-    sudo rm -f /etc/systemd/system/chard-bridge-daemon.service
+    sudo rm -f /etc/systemd/system/multi-user.target.wants/chard-bridge-daemon.service 2>/dev/null
     sudo tee "$SERVICE_FILE" > /dev/null << SERVICE_EOF
 [Unit]
 Description=Chard Bridge Daemon
@@ -254,7 +253,7 @@ SERVICE_EOF
 
     sudo systemctl daemon-reload
     sudo systemctl enable --now "$SERVICE_NAME"
-    sudo systemctl --no-pager status "$SERVICE_NAME"
+    sudo systemctl status "$SERVICE_NAME"
     echo
     echo "${GREEN}${BOLD}Startup enabled.${RESET}"
     echo
@@ -271,7 +270,7 @@ _startup_disable() {
 case "${1:-run}" in
     startup) cmd_startup ;;
     stop)    _startup_disable ;;
-    status)  sudo systemctl --no-pager status "$SERVICE_NAME" 2>/dev/null || echo "service not installed" ;;
+    status)  sudo systemctl status "$SERVICE_NAME" 2>/dev/null || echo "service not installed" ;;
     sync)    ensure_bridge; sync_desktops; sync_icons; heartbeat ;;
     run|"")  run_daemon ;;
     *)       echo "Usage: $0 {startup|stop|status|sync}" ;;
