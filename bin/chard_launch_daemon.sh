@@ -90,10 +90,10 @@ stop_daemon() {
                 kill -9 "$pid" 2>/dev/null
             fi
         done
-        note "${GREEN}[chard_launch_daemon] daemon stopped${RESET}"
+        note "${YELLOW}[chard_launch_daemon] daemon stopped${RESET}"
     fi
     clear_lock
-    note "${GREEN}[chard_launch_daemon] lock removed: $LOCK${RESET}"
+    note "${YELLOW}[chard_launch_daemon] lock removed: $LOCK${RESET}"
     return 0
 }
 
@@ -107,14 +107,16 @@ status_daemon() {
             echo "${GREEN}[chard_launch_daemon] running: pid $pid${RESET}"
         done
     fi
-    echo "  shared dir : $SHARED"
-    echo "  watch dir  : $WATCH_DIR"
-    echo "  lock file  : $LOCK$( [ -f "$LOCK" ] && echo ' (present)' )"
+    echo "${BLUE}"
+    echo "shared dir : $SHARED"
+    echo "watch dir  : $WATCH_DIR"
+    echo "lock file  : $LOCK$( [ -f "$LOCK" ] && echo ' (present)' )"
     if [ -f "$REGISTRY" ]; then
-        echo "  registry   : $(wc -l < "$REGISTRY") shortcuts"
+        echo "registry   : $(wc -l < "$REGISTRY") shortcuts"
     else
-        echo "  registry   : none yet"
+        echo "registry   : none yet"
     fi
+    echo "${RESET}"
     exit 0
 }
 
