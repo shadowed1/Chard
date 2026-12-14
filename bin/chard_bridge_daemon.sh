@@ -1,8 +1,7 @@
 #!/bin/bash
 # shadowed1
-# chard_bridge_daemon - runs inside Crostini (the Termina/penguin VM).
 
-#   chard_bridge_daemon              watch forever (systemd runs this)
+#   chard_bridge_daemon              runs inside Crostini (the Termina/penguin VM).
 #   chard_bridge_daemon sync         one sync pass, then exit
 #   chard_bridge_daemon startup      ask about auto-start and install the service
 #   chard_bridge_daemon stop         stop and remove the service
@@ -19,7 +18,6 @@ BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
 ICON_SIZES="16 24 32 48 64 96 128 256"
-
 SERVICE_NAME="chard-bridge-daemon"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 LEGACY_UNITS="chard_bridge_daemon chard-bridge chard_bridge_daemon.service chard-bridge.service"
@@ -115,9 +113,7 @@ heartbeat() {
 
 BRIDGE_TEMPLATE=$(cat <<'BRIDGE_EOF'
 #!/bin/bash
-# CHARD_BRIDGE_V2 - one shelf click in, one trigger file out.
-# Ash splits an unquoted Exec on spaces, so a two-word shortcut name can arrive as
-# several argv words. Re-join them: the desktop file id is everything we were given.
+# CHARD_BRIDGE_V2
 DESKTOP_FILE_ID="$*"
 [ -z "$DESKTOP_FILE_ID" ] && exit 1
 
@@ -157,7 +153,6 @@ ensure_bridge() {
     sudo chmod +x /bin/chard_bridge
 }
 
-# opaque art reads better in VM menus than a transparent-corner disc
 pick_icon() {
     local dir="$1" size="$2"
     if [ -f "$dir/${size}-square.png" ]; then
