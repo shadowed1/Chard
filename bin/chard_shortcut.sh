@@ -9,7 +9,6 @@
 # chard_shortcut clean      -> remove every Chard stub + icon dir
 # chard_shortcut force      -> sync, overwriting files that already exist
 
-
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -324,11 +323,12 @@ install_icons() {
     crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
     if [ -d "$CHRONOS_USER_DIR/crostini.icons" ] && [ -d "$staged_dir" ]; then
         sudo mkdir -p "$crostini_dir"
-        [ -f "$staged_dir/128.png" ] && sudo cp "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
-        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
-        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
-        sudo chmod 644 "$crostini_dir" 2>/dev/null
+        sudo chmod 755 "$crostini_dir" 2>/dev/null
+        [ -f "$staged_dir/128.png" ] && sync_icon "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
+        [ -f "$staged_dir/256.png" ] && sync_icon "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
+        [ -f "$staged_dir/256.png" ] && sync_icon "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
         sudo chmod 644 "$crostini_dir"/*.png 2>/dev/null
+        sudo chown 1000:1000 "$crostini_dir" 2>/dev/null
     fi
 
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
@@ -365,6 +365,7 @@ count_new=0
 skipped=0
 iconless=0
 stubs_skipped=0
+stub_updated=0
 
 for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLATPAK"/*.desktop; do
     [ -f "$df" ] || continue
@@ -403,7 +404,8 @@ for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLAT
     [ "$icons_total" = "0" ] && iconless=$((iconless+1))
 
     stub="$SHARED/desktops/chard-${desktop_file_id}.desktop"
-    if write_if_absent "$stub" << DESKTOP
+    stub_tmp="$SHARED/desktops/.tmp-chard-${desktop_file_id}.desktop"
+    cat > "$stub_tmp" << DESKTOP
 [Desktop Entry]
 Type=Application
 Name=$name
@@ -413,8 +415,13 @@ Terminal=false
 NoDisplay=false
 StartupWMClass=$wm_class
 DESKTOP
-    then
+
+    if [ ! -e "$stub" ]; then
+        mv "$stub_tmp" "$stub"
+        chmod 644 "$stub"
         count_new=$((count_new+1))
+    elif replace_if_changed "$stub_tmp" "$stub"; then
+        stub_updated=$((stub_updated+1))
     else
         stubs_skipped=$((stubs_skipped+1))
     fi
@@ -469,9 +476,9 @@ touch "$SHARED/.sync_now"
 sudo chown -R 1000:1000 /home/chronos/user/MyFiles/Downloads/.chard_icons/
 
 echo
-echo "${GREEN}${BOLD}$count shortcuts registered (${BOLD}$count_new${RESET} ${GREEN}new, ${BOLD}$stubs_skipped${RESET} ${GREEN}already existed). Skipped $skipped non-app entries.${RESET}"
-if [ "$stubs_skipped" -gt 0 ]; then
-    echo "${YELLOW}${stubs_skipped} existing stub(s) left untouched - use ${BOLD}chard_shortcut force${RESET} to rebuild them.${RESET}"
+echo "${GREEN}${BOLD}$count shortcuts registered (${BOLD}$count_new${RESET} ${GREEN}new, ${BOLD}$stub_updated${RESET} ${GREEN}updated, ${BOLD}$stubs_skipped${RESET} ${GREEN}unchanged). Skipped $skipped non-app entries.${RESET}"
+if [ "$iconless" -gt 0 ]; then
+    echo "${YELLOW}$iconless app(s) have no icon - run ${BOLD}chard_svg${RESET} inside Chard.${RESET}"
 fi
 if [ "$iconless" -gt 0 ]; then
     echo "${YELLOW}${iconless} app(s) still have no icon - run chard_svg inside Chard.${RESET}"
