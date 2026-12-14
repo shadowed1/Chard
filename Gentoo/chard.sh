@@ -845,6 +845,7 @@ case "$cmd" in
                 killall -9 pipewire-pulse 2>/dev/null
                 killall -9 pulseaudio 2>/dev/null
 				killall -9 chard_hidraw 2>/dev/null
+				chard_launch_daemon stop 2>/dev/null
                 #sudo chown -R 1000:audio /dev/snd
                 #sudo chown -R 1000:1000 /dev/snd/by-path
                 sudo mkdir -p /run/chrome/pulse
