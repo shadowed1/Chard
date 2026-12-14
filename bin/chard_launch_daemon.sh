@@ -1,5 +1,11 @@
 #!/bin/bash
-# chard_launch_daemon
+# shadowed1
+
+#   chard_launch_daemon              runs inside chard
+#   chard_launch_daemon              watch forever (started by chard_sommelier)
+#   chard_launch_daemon --once       process the queue once and exit
+#   chard_launch_daemon --dry-run    resolve and print, do not launch
+#   chard_launch_daemon --list       print the registry the resolver sees
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -14,57 +20,48 @@ CHARD_HOME=$(cat /.chard_home 2>/dev/null | tr -d '[:space:]')
 [ -z "$CHARD_HOME" ] && CHARD_HOME="home/chronos"
 
 SHARED="/$CHARD_HOME/user/MyFiles/Downloads/.chard_icons"
-[ -d "$SHARED" ] || SHARED="/mnt/chromeos/MyFiles/Downloads/.chard_icons"
 
 WATCH_DIR="$SHARED/launch"
 REGISTRY="$SHARED/.chard_registry"
 ALIASES_FILE="$SHARED/.chard_aliases"
 DAEMON_LOG="$SHARED/.launch_daemon_log"
+LOCK="$SHARED/.launch_daemon.lock"
 
 DRY_RUN=0
 ONCE=0
+MODE="watch"
 for a in "$@"; do
     case "$a" in
         --dry-run) DRY_RUN=1 ;;
         --once)    ONCE=1 ;;
-        --help|-h) echo "Usage: $0 [--dry-run] [--once]"; exit 0 ;;
+        --list)    MODE="list" ;;
+        --help|-h) echo "Usage: $0 [--dry-run] [--once] [--list]"; exit 0 ;;
     esac
 done
 
-mkdir -p "$WATCH_DIR"
-rm -f "$WATCH_DIR"/* 2>/dev/null
-sleep 5
+mkdir -p "$SHARED" "$WATCH_DIR" 2>/dev/null
 
-echo
-echo "${YELLOW}Press [ENTER] to continue. ${RESET}"
-echo
-
-if [ -S /tmp/.X11-unix/X0 ]; then
-    export DISPLAY=:0
-else
-    DISPLAY=$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -1)
-    export DISPLAY="${DISPLAY:-:0}"
-fi
-
-echo "${CYAN}[chard_launch_daemon] DISPLAY=$DISPLAY watching $WATCH_DIR ${RESET}"
-if [ -f "$REGISTRY" ]; then
-    echo "${GREEN}[chard_launch_daemon] registry loaded: $(wc -l < "$REGISTRY") shortcuts ${RESET}"
-else
-    echo "${YELLOW}[chard_launch_daemon] no .chard_registry yet - run chard_shortcut in the ChromeOS shell ${RESET}"
-fi
-
-declare -A ALIASES
-if [ -f "$ALIASES_FILE" ]; then
-    while IFS='=' read -r key val; do
-        [ -n "$key" ] && ALIASES["$key"]="$val"
-    done < "$ALIASES_FILE"
-    echo "${GREEN}[chard_launch_daemon] loaded ${#ALIASES[@]} aliases ${RESET}"
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$LOCK" 2>/dev/null
+    if ! flock -n 9 2>/dev/null; then
+        echo "${YELLOW}[chard_launch_daemon] another instance already holds the lock, exiting${RESET}"
+        exit 0
+    fi
+    printf '%s\n' "$$" >&9 2>/dev/null
 fi
 
 note() {
-    echo "$*"
-    echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$DAEMON_LOG" 2>/dev/null
+    local line="$*"
+    echo "$line"
+    printf '%s\n' "[$(date '+%Y-%m-%d %H:%M:%S')] $(printf '%s' "$line" | sed -E 's/\\\[\\e\[[0-9;]*m\\]//g; s/\x1b\[[0-9;]*m//g')" >> "$DAEMON_LOG" 2>/dev/null
 }
+
+if [ -f "$ALIASES_FILE" ]; then
+    declare -A ALIASES
+    while IFS='=' read -r key val; do
+        [ -n "$key" ] && ALIASES["$key"]="$val"
+    done < "$ALIASES_FILE"
+fi
 
 resolve_exec() {
     local exec_cmd="$1"
@@ -85,13 +82,47 @@ resolve_exec() {
     echo "$exec_cmd"
 }
 
-registry_entry() {
-    local id="$1"
-    awk -F'\t' -v id="$id" '$1 == id { print $3 "\t" $5 "\t" $2; exit }' "$REGISTRY" 2>/dev/null
+registry_row() {
+    awk -F'\t' -v id="$1" '$1 == id { print; exit }' "$REGISTRY" 2>/dev/null
+}
+
+registry_lookup() {
+    local id="$1" row first hits
+    row=$(registry_row "$id")
+
+    if [ -z "$row" ]; then
+        row=$(awk -F'\t' -v id="$id" 'tolower($2) == tolower(id) { print; exit }' "$REGISTRY" 2>/dev/null)
+    fi
+
+    if [ -z "$row" ]; then
+        first=$(printf '%s' "$id" | awk '{print $1}' | tr 'A-Z' 'a-z')
+        [ -z "$first" ] && return 1
+        hits=$(awk -F'\t' -v f="$first" '
+            {
+                a = tolower($1); b = tolower($2)
+                if (a == f || substr(a, 1, length(f) + 1) == f " ") c++
+                if (b == f || substr(b, 1, length(f) + 1) == f " ") c++
+            }
+            END { print c + 0 }' "$REGISTRY" 2>/dev/null)
+        if [ "$hits" = "1" ]; then
+            row=$(awk -F'\t' -v f="$first" '
+                {
+                    a = tolower($1); b = tolower($2)
+                    if (a == f || substr(a, 1, length(f) + 1) == f " " ||
+                        b == f || substr(b, 1, length(f) + 1) == f " ") { print; exit }
+                }' "$REGISTRY" 2>/dev/null)
+        fi
+    fi
+
+    [ -z "$row" ] && return 1
+    printf '%s\t%s\t%s' "$(printf '%s' "$row" | cut -f3)" \
+                       "$(printf '%s' "$row" | cut -f5)" \
+                       "$(printf '%s' "$row" | cut -f2)"
 }
 
 find_desktop() {
-    local id="$1" dir df
+    local id="$1" dir df name want
+    want=$(printf '%s' "$id" | tr 'A-Z' 'a-z')
     SEARCH_DIRS=(
         "/usr/share/applications"
         "$HOME/.local/share/applications"
@@ -104,17 +135,27 @@ find_desktop() {
             echo "$dir/$id.desktop"
             return 0
         fi
-        df=$(find "$dir" -maxdepth 1 -iname "*${id}*.desktop" 2>/dev/null | head -1)
-        [ -n "$df" ] && { echo "$df"; return 0; }
+    done
+    for dir in "${SEARCH_DIRS[@]}"; do
+        [ -d "$dir" ] || continue
+        while IFS= read -r df; do
+            [ -f "$df" ] || continue
+            name=$(grep -m1 '^Name=' "$df" | cut -d= -f2-)
+            [ -z "$name" ] && name=$(basename "$df" .desktop)
+            name=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
+            [ "$name" = "$want" ] && { echo "$df"; return 0; }
+            first=$(printf '%s' "$name" | awk '{print $1}')
+            [ "$first" = "$want" ] && { echo "$df"; return 0; }
+        done < <(find "$dir" -maxdepth 1 -name '*.desktop' 2>/dev/null)
     done
     return 1
 }
 
 launch_app() {
     local desktop_file_id="$1"
-    local entry exec_raw terminal name
+    local entry exec_raw terminal name df
 
-    entry=$(registry_entry "$desktop_file_id")
+    entry=$(registry_lookup "$desktop_file_id")
     if [ -n "$entry" ]; then
         exec_raw=$(echo "$entry" | cut -f1)
         terminal=$(echo "$entry" | cut -f2)
@@ -140,8 +181,6 @@ launch_app() {
         return 0
     fi
 
-    [ -f ~/.bashrc ] && source ~/.bashrc 2>/dev/null
-
     if [ "$terminal" = "true" ]; then
         DISPLAY=$DISPLAY xfce4-terminal -e "$exec_cmd" &
     else
@@ -149,6 +188,37 @@ launch_app() {
     fi
     return 0
 }
+
+if [ "$MODE" = "list" ]; then
+    echo "${CYAN}[chard_launch_daemon] shared dir: $SHARED${RESET}"
+    if [ -f "$REGISTRY" ]; then
+        while IFS='' read -r line; do
+            printf '  %-44s %s\n' "$(echo "$line" | cut -f2)" "$(echo "$line" | cut -f3)"
+        done < "$REGISTRY"
+    else
+        echo "  no registry yet - run chard_shortcut in the ChromeOS shell"
+    fi
+    exit 0
+fi
+
+if [ -S /tmp/.X11-unix/X0 ]; then
+    export DISPLAY=:0
+else
+    DISPLAY=$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -1)
+    export DISPLAY="${DISPLAY:-:0}"
+fi
+
+if [ "$ONCE" != "1" ]; then
+    echo "${CYAN}[chard_launch_daemon] DISPLAY=$DISPLAY watching $WATCH_DIR ${RESET}"
+    if [ -f "$REGISTRY" ]; then
+        echo "${GREEN}[chard_launch_daemon] registry loaded: $(wc -l < "$REGISTRY") shortcuts ${RESET}"
+    else
+        echo "${YELLOW}[chard_launch_daemon] no .chard_registry yet - run chard_shortcut in the ChromeOS shell ${RESET}"
+    fi
+    if [ -n "${ALIASES[@]}" ] 2>/dev/null; then
+        echo "${GREEN}[chard_launch_daemon] loaded ${#ALIASES[@]} aliases ${RESET}"
+    fi
+fi
 
 while true; do
     for trigger in "$WATCH_DIR"/*; do
