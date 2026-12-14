@@ -326,7 +326,7 @@ def ring_colour(im):
     return (r, g, b, 255)
 
 
-def disc_icon(im, size):
+def disc_icon(im, size, fill=None):
     """
     1. crop to the artwork's own outer limit
     2. scale to tile edge
@@ -363,12 +363,13 @@ def disc_icon(im, size):
     ImageDraw.Draw(mask).ellipse([0, 0, big - 1, big - 1], fill=255)
     mask = mask.resize((size, size), Image.LANCZOS)
 
-    if FILL == "edge":
+    used = FILL if fill is None else fill
+    if used == "edge":
         corner = ring_colour(im)
-    elif FILL == "shelf":
+    elif used == "shelf":
         corner = STEAM_BG + (255,)
     else:
-        corner = (0, 0, 0, 0)
+        corner = used if isinstance(used, tuple) else (0, 0, 0, 0)
     out = Image.new("RGBA", (size, size), corner)
     out.paste(im, (0, 0), mask)
     return out
@@ -478,8 +479,10 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
     for size in ICON_SIZES:
         disc = disc_icon(im, size)
         flat = flatten(square(im)).resize((size, size), Image.LANCZOS)
+        tile = disc_icon(im, size, STEAM_BG + (255,))
         targets = [(os.path.join(ICON_STAGE, stem, "%d.png" % size), disc),
-                   (os.path.join(ICON_STAGE, stem, "%d-square.png" % size), flat)]
+                   (os.path.join(ICON_STAGE, stem, "%d-square.png" % size), flat),
+                   (os.path.join(ICON_STAGE, stem, "%d-tile.png" % size), tile)]
         if to_hicolor:
             targets.append((os.path.join(USER_ICONS, "%dx%d" % (size, size), "apps",
                                         stem + ".png"), disc))
