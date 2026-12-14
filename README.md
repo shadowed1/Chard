@@ -49,7 +49,7 @@ sudo bash /usr/local/Chard_Installer
 Running chard directly in ChromeOS shell and having it start automatically on boot is possible using this tool:
 <br>
 
-*Enabling sudo in ChromeOS shell natively using minijail LD_PRELOAD:* 
+*Enabling sudo in ChromeOS shell natively (if not wanting to use shell --isolated) using minijail LD_PRELOAD:* 
 <br>
 `https://github.com/shadowed1/sudoCrosh` <br>
 
