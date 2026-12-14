@@ -93,8 +93,6 @@ def shared_dir():
     cands = []
     if chard_home:
         cands.append("/%s/user/MyFiles/Downloads/.chard_icons" % chard_home)
-    cands.append("/mnt/chromeos/MyFiles/Downloads/.chard_icons")
-    cands.append(os.path.expanduser("MyFiles/Downloads/.chard_icons"))
     for cand in cands:
         if cand and os.path.isdir(cand):
             return cand
