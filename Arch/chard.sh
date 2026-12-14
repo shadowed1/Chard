@@ -717,6 +717,7 @@ echo
                 killall -9 pipewire 2>/dev/null
                 killall -9 pipewire-pulse 2>/dev/null
                 killall -9 pulseaudio 2>/dev/null
+				killall -9 chard_launch_daemon 2>/dev/null
 				sudo chmod +x /bin/powercontrol-gui 2>/dev/null
                 #sudo chown -R 1000:audio /dev/snd 2>/dev/null
                 #sudo chown -R 1000:1000 /dev/snd/by-path 2>/dev/null
@@ -771,6 +772,7 @@ echo
 		    fi
 		fi
 		sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
+		sudo pkill -9 -f 'chard_launch_daemon' 2>/dev/null
 		sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
 		sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
         $CHARD_ROOT/bin/color_reset
