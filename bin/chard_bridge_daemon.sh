@@ -5,7 +5,7 @@
 #   chard_bridge_daemon              watch forever (systemd runs this)
 #   chard_bridge_daemon sync         one sync pass, then exit
 #   chard_bridge_daemon startup      ask about auto-start and install the service
-#   chard_bridge_daemon stop         stop and remove the service
+#   chard_bridge_daemon stop         stop the service, kill the daemon, clear the lock
 #   chard_bridge_daemon status       show the service and the running instance
 
 RED=$'\033[31m'
@@ -18,7 +18,6 @@ BOLD=$'\033[1m'
 RESET=$'\033[0m'
 
 ICON_SIZES="16 24 32 48 64 96 128 256"
-
 SERVICE_NAME="chard-bridge-daemon"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 LEGACY_UNITS="chard_bridge_daemon chard-bridge chard_bridge_daemon.service chard-bridge.service"
@@ -63,15 +62,24 @@ wait_for_shared() {
     return 1
 }
 
+CMD="${1:-run}"
+
 if ! SHARED="$(detect_shared)"; then
     echo "${YELLOW}[chard_bridge_daemon] Downloads folder not yet available, waiting up to 60s...${RESET}"
     if wait_for_shared; then
         SHARED="$(detect_shared)"
     else
-        echo "${RED}${BOLD}[chard_bridge_daemon] ERROR:${RESET} Downloads folder is not shared with Linux."
-        echo "${YELLOW}Please enable sharing for Downloads in ChromeOS settings and retry.${RESET}"
+        SHARED=""
+    fi
+fi
+
+if [ -z "$SHARED" ]; then
+    echo "${RED}${BOLD}[chard_bridge_daemon] ERROR:${RESET} Downloads folder is not shared with Linux."
+    echo "${YELLOW}Please enable sharing for Downloads in ChromeOS settings and retry.${RESET}"
+    if [ "$CMD" != "stop" ] && [ "$CMD" != "status" ]; then
         exit 1
     fi
+    echo "${YELLOW}[chard_bridge_daemon] ${CMD} still runs without the shared folder.${RESET}"
 fi
 
 resolve_icons_dir() {
@@ -91,22 +99,32 @@ resolve_icons_dir() {
     echo "$SHARED/.chard_icons"
 }
 
-CHARD_ICONS="$(resolve_icons_dir)"
-DESKTOPS_SRC="$CHARD_ICONS/desktops"
-ICONS_SRC="$CHARD_ICONS/icons"
-STAGE_SRC="$CHARD_ICONS/icons_src"
 DESKTOPS_DST="/usr/share/applications"
 PIXMAPS_DST="/usr/share/pixmaps"
-SYNC_TRIGGER="$CHARD_ICONS/.sync_now"
-HEARTBEAT="$CHARD_ICONS/.bridge_heartbeat"
-MANIFEST="$CHARD_ICONS/.installed_stubs"
-LAUNCH_LOG="$CHARD_ICONS/.launch_log"
-LOCK="$CHARD_ICONS/.bridge_daemon.lock"
+CHARD_ICONS=""
+DESKTOPS_SRC=""
+ICONS_SRC=""
+STAGE_SRC=""
+SYNC_TRIGGER=""
+HEARTBEAT=""
+MANIFEST=""
+LAUNCH_LOG=""
+LOCK=""
 
-mkdir -p "$CHARD_ICONS" "$CHARD_ICONS/launch" "$CHARD_ICONS/desktops" 2>/dev/null
-
-echo "${CYAN}${BOLD}[chard_bridge_daemon] shared path: ${SHARED}${RESET}"
-echo "${CYAN}[chard_bridge_daemon] icon folder:   ${CHARD_ICONS}${RESET}"
+if [ -n "$SHARED" ]; then
+    CHARD_ICONS="$(resolve_icons_dir)"
+    DESKTOPS_SRC="$CHARD_ICONS/desktops"
+    ICONS_SRC="$CHARD_ICONS/icons"
+    STAGE_SRC="$CHARD_ICONS/icons_src"
+    SYNC_TRIGGER="$CHARD_ICONS/.sync_now"
+    HEARTBEAT="$CHARD_ICONS/.bridge_heartbeat"
+    MANIFEST="$CHARD_ICONS/.installed_stubs"
+    LAUNCH_LOG="$CHARD_ICONS/.launch_log"
+    LOCK="$CHARD_ICONS/.bridge_daemon.lock"
+    mkdir -p "$CHARD_ICONS" "$CHARD_ICONS/launch" "$CHARD_ICONS/desktops" 2>/dev/null
+    echo "${CYAN}${BOLD}[chard_bridge_daemon] shared path: ${SHARED}${RESET}"
+    echo "${CYAN}[chard_bridge_daemon] icon folder:   ${CHARD_ICONS}${RESET}"
+fi
 
 heartbeat() {
     echo "$(date '+%Y-%m-%d %H:%M:%S')" > "$HEARTBEAT" 2>/dev/null
@@ -257,6 +275,106 @@ clean_legacy_units() {
     sudo systemctl daemon-reload 2>/dev/null
 }
 
+cmdline_is_daemon() {
+    local toks i j
+    IFS=$' \t\n' read -r -a toks <<< "$1"
+    [ ${#toks[@]} -gt 0 ] || return 1
+    i=-1
+    for ((j=0; j<${#toks[@]}; j++)); do
+        case "${toks[j]}" in
+            *chard_bridge_daemon|*chard_bridge_daemon.sh) i=$j; break ;;
+        esac
+    done
+    ((i >= 0)) || return 1
+    ((i <= 1)) || return 1
+    for ((j=i+1; j<${#toks[@]}; j++)); do
+        case "${toks[j]}" in
+            run) continue ;;
+            *) return 1 ;;
+        esac
+    done
+    return 0
+}
+
+is_daemon_pid() {
+    local pid="$1"
+    [ -e "/proc/$pid/cmdline" ] || return 1
+    cmdline_is_daemon "$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)"
+}
+
+daemon_pids() {
+    local pid out=""
+    if command -v pgrep >/dev/null 2>&1; then
+        for pid in $(pgrep -f 'chard_bridge_daemon' 2>/dev/null); do
+            is_daemon_pid "$pid" && out="$out $pid"
+        done
+    elif command -v ps >/dev/null 2>&1; then
+        for pid in $(ps -eo pid,args 2>/dev/null | awk '/chard_bridge_daemon/ {print $1}'); do
+            is_daemon_pid "$pid" && out="$out $pid"
+        done
+    else
+        for pid in $(ls /proc 2>/dev/null); do
+            case "$pid" in ''|*[!0-9]) continue ;; esac
+            is_daemon_pid "$pid" && out="$out $pid"
+        done
+    fi
+    echo ${out# }
+}
+
+stop_daemon_processes() {
+    local pids pid remaining waited
+    pids=$(daemon_pids)
+    if [ -z "$pids" ]; then
+        echo "${GREEN}[chard_bridge_daemon] no daemon process running${RESET}"
+        return 0
+    fi
+    echo "${BLUE}[chard_bridge_daemon] terminating instance(s): ${BOLD}${pids}${RESET}"
+    for pid in $pids; do
+        kill -TERM "$pid" 2>/dev/null || sudo kill -TERM "$pid" 2>/dev/null
+    done
+    waited=0
+    remaining=""
+    while [ $waited -lt 10 ]; do
+        remaining=""
+        for pid in $pids; do
+            is_daemon_pid "$pid" && remaining="$remaining $pid"
+        done
+        [ -z "$remaining" ] && break
+        sleep 1
+        waited=$((waited + 1))
+    done
+    for pid in $remaining; do
+        echo "${YELLOW}[chard_bridge_daemon] SIGKILL ${BOLD}${pid}${RESET}"
+        kill -KILL "$pid" 2>/dev/null || sudo kill -KILL "$pid" 2>/dev/null
+    done
+    echo "${GREEN}[chard_bridge_daemon] daemon process(es) ended${RESET}"
+}
+
+lock_candidates() {
+    local base name
+    [ -n "$LOCK" ] && echo "$LOCK"
+    for base in "/mnt/chromeos/MyFiles/Downloads" "/mnt/shared/MyFiles/Downloads" "/mnt/chromeos/shared/MyFiles/Downloads"; do
+        for name in ".chard_icons" "chard_icons"; do
+            echo "$base/$name/.bridge_daemon.lock"
+        done
+    done
+}
+
+release_lock() {
+    local p removed=0
+    for p in $(lock_candidates); do
+        [ -f "$p" ] || continue
+        rm -f "$p" 2>/dev/null || sudo rm -f "$p" 2>/dev/null
+        if [ -f "$p" ]; then
+            echo "${RED}[chard_bridge_daemon] could not remove lock: ${BOLD}${p}${RESET}"
+        else
+            removed=$((removed + 1))
+            echo "${YELLOW}[chard_bridge_daemon] lock removed: ${BOLD}${p}${RESET}"
+        fi
+    done
+    [ $removed -eq 0 ] && echo "${CYAN}[chard_bridge_daemon] no lock file present${RESET}"
+}
+
 acquire_lock() {
     command -v flock >/dev/null 2>&1 || return 0
     exec 8>"$LOCK" 2>/dev/null || return 0
@@ -272,6 +390,7 @@ run_daemon() {
         echo "${YELLOW}[chard_bridge_daemon] another instance holds the lock - this copy exits${RESET}"
         return 0
     fi
+    trap 'rm -f "$LOCK" 2>/dev/null' EXIT
     ensure_bridge
     sync_desktops
     sync_icons
@@ -291,6 +410,25 @@ run_daemon() {
         sync_icons
         heartbeat
     done
+}
+
+cmd_stop() {
+    echo "${CYAN}${BOLD}[chard_bridge_daemon] stopping${RESET}"
+
+    if command -v systemctl >/dev/null 2>&1; then
+        sudo systemctl stop "$SERVICE_NAME" 2>/dev/null || true
+        sudo systemctl disable "$SERVICE_NAME" 2>/dev/null || true
+        sudo rm -f "$SERVICE_FILE" 2>/dev/null
+        clean_legacy_units
+    fi
+
+    stop_daemon_processes
+    release_lock
+
+    echo
+    echo "${GREEN}${BOLD}Stopped.${RESET} service removed, daemon killed, lock cleared."
+    echo "${YELLOW}To start again: ${BOLD}chard_bridge_daemon startup${RESET}"
+    echo
 }
 
 cmd_startup() {
@@ -317,7 +455,7 @@ _startup_enable() {
     echo
 
     clean_legacy_units
-    sudo pkill -x chard_bridge_daemon 2>/dev/null || true
+    stop_daemon_processes
 
     sudo tee "$SERVICE_FILE" > /dev/null << SERVICE_EOF
 [Unit]
@@ -354,19 +492,30 @@ _startup_disable() {
 }
 
 _cmd_status() {
-    echo "shared path:   $SHARED"
-    echo "icon folder:   $CHARD_ICONS"
-    echo "desktops here: $(ls "$DESKTOPS_SRC" 2>/dev/null | wc -l)"
+    local p holder
+    if [ -n "$SHARED" ]; then
+        echo "shared path:   $SHARED"
+        echo "icon folder:   $CHARD_ICONS"
+        echo "desktops here: $(ls "$DESKTOPS_SRC" 2>/dev/null | wc -l)"
+    fi
     echo "installed in VM: $(grep -l CHARD-STUB /usr/share/applications/*.desktop 2>/dev/null | wc -l)"
     sudo systemctl --no-pager status "$SERVICE_NAME" 2>/dev/null || echo "service $SERVICE_NAME not installed"
-    echo "running instances: $(pgrep -cx chard_bridge_da 2>/dev/null || echo 0)"
-    [ -f "$HEARTBEAT" ] && echo "last heartbeat: $(cat "$HEARTBEAT")"
-    [ -f "$LOCK" ] && echo "lock holder pid: $(cat "$LOCK" 2>/dev/null)"
+    echo "daemon pids: $(daemon_pids)"
+    [ -n "$HEARTBEAT" ] && [ -f "$HEARTBEAT" ] && echo "last heartbeat: $(cat "$HEARTBEAT")"
+    for p in $(lock_candidates); do
+        [ -f "$p" ] || continue
+        holder=$(cat "$p" 2>/dev/null)
+        if [ -n "$holder" ] && kill -0 "$holder" 2>/dev/null; then
+            echo "lock holder:   $holder  ($p)"
+        else
+            echo "stale lock:    $p (holder ${holder:-none} is not running)"
+        fi
+    done
 }
 
 case "${1:-run}" in
     startup) cmd_startup ;;
-    stop)    _startup_disable ;;
+    stop)    cmd_stop ;;
     status)  _cmd_status ;;
     sync)    ensure_bridge; sync_desktops; sync_icons; heartbeat ;;
     bridge)  ensure_bridge; echo "${GREEN}[chard_bridge_daemon] /bin/chard_bridge installed${RESET}" ;;
