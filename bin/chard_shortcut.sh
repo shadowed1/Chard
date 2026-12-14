@@ -600,5 +600,7 @@ echo
 echo "To enable icons and shortcuts for Chard, start Termina (Crostini), share your Downloads folder to Linux, and copy paste in Terminal: ${BOLD}${RED}"
 echo
 echo 'bash <(wget -qO- "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_share.sh")'
+echo "${YELLOW}"
+echo "If you are using Crostini to launch Chard apps, please use the above link to update the Chard Bridge daemon."
 echo "${RESET}"
 echo
