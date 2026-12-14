@@ -1,7 +1,6 @@
 #!/bin/bash
 # shadowed1
-# chard_bridge_daemon - runs inside Crostini (the Termina/penguin VM).
-
+#   chard_bridge_daemon              runs inside Crostini (the Termina/penguin VM).
 #   chard_bridge_daemon              watch forever (systemd runs this)
 #   chard_bridge_daemon sync         one sync pass, then exit
 #   chard_bridge_daemon startup      ask about auto-start and install the service
@@ -19,6 +18,9 @@ RESET=$'\033[0m'
 
 ICON_SIZES="16 24 32 48 64 96 128 256"
 SERVICE_NAME="chard-bridge-daemon"
+HICOLOR="/usr/share/icons/hicolor"
+POLL_INTERVAL="${CHARD_BRIDGE_POLL:-5}"
+DEEP_INTERVAL="${CHARD_BRIDGE_DEEP:-60}"
 SERVICE_FILE="/etc/systemd/system/${SERVICE_NAME}.service"
 LEGACY_UNITS="chard_bridge_daemon chard-bridge chard_bridge_daemon.service chard-bridge.service"
 
@@ -110,6 +112,19 @@ HEARTBEAT=""
 MANIFEST=""
 LAUNCH_LOG=""
 LOCK=""
+SYNC_STAMP=""
+
+if [ "$(id -u)" -eq 0 ]; then
+    PRIV=""
+elif command -v sudo > /dev/null 2>&1 && sudo -n true 2> /dev/null; then
+    PRIV="sudo"
+else
+    PRIV=""
+fi
+
+as_root() {
+    if [ -n "$PRIV" ]; then $PRIV "$@"; else "$@"; fi
+}
 
 if [ -n "$SHARED" ]; then
     CHARD_ICONS="$(resolve_icons_dir)"
@@ -121,13 +136,26 @@ if [ -n "$SHARED" ]; then
     MANIFEST="$CHARD_ICONS/.installed_stubs"
     LAUNCH_LOG="$CHARD_ICONS/.launch_log"
     LOCK="$CHARD_ICONS/.bridge_daemon.lock"
+    SYNC_STAMP="$CHARD_ICONS/.sync_stamp"
     mkdir -p "$CHARD_ICONS" "$CHARD_ICONS/launch" "$CHARD_ICONS/desktops" 2>/dev/null
     echo "${CYAN}${BOLD}[chard_bridge_daemon] shared path: ${SHARED}${RESET}"
     echo "${CYAN}[chard_bridge_daemon] icon folder:   ${CHARD_ICONS}${RESET}"
 fi
 
 heartbeat() {
-    echo "$(date '+%Y-%m-%d %H:%M:%S')" > "$HEARTBEAT" 2>/dev/null
+    printf '%(%Y-%m-%d %H:%M:%S)T\n' -1 > "$HEARTBEAT" 2>/dev/null
+}
+
+stamp() {
+    printf '%(%Y-%m-%d %H:%M:%S)T\n' -1 > "$SYNC_STAMP" 2>/dev/null
+}
+
+tree_changed() {
+    [ -f "$SYNC_STAMP" ] || return 0
+    [[ "$DESKTOPS_SRC" -nt "$SYNC_STAMP" ]] && return 0
+    [[ "$ICONS_SRC" -nt "$SYNC_STAMP" ]] && return 0
+    [[ "$STAGE_SRC" -nt "$SYNC_STAMP" ]] && return 0
+    return 1
 }
 
 BRIDGE_TEMPLATE=$(cat <<'BRIDGE_EOF'
@@ -167,100 +195,117 @@ ensure_bridge() {
     fi
 
     echo "${BLUE}[chard_bridge_daemon] installing /bin/chard_bridge...${RESET}"
-    printf '%s\n' "$BRIDGE_TEMPLATE" | sudo tee /bin/chard_bridge > /dev/null
-    sudo chmod +x /bin/chard_bridge
+    printf '%s\n' "$BRIDGE_TEMPLATE" | as_root tee /bin/chard_bridge > /dev/null
+    as_root chmod +x /bin/chard_bridge
 }
 
-pick_icon() {
-    local dir="$1" size="$2"
-    if [ -f "$dir/${size}-square.png" ]; then
-        echo "$dir/${size}-square.png"
-    else
-        echo "$dir/${size}.png"
-    fi
+needs_copy() {
+    [ -f "$2" ] || return 0
+    [[ "$1" -nt "$2" ]]
 }
 
 sync_desktops() {
-    local changed=0
+    local changed=0 df name dst content installed
+    local -a stubs=()
+
     for df in "$DESKTOPS_SRC"/*.desktop; do
         [ -f "$df" ] || continue
-        grep -q 'CHARD-STUB' "$df" 2>/dev/null || continue
-
-        local name=$(basename "$df")
-        echo "$name" >> "$MANIFEST" 2>/dev/null
-
-        if ! diff -q "$df" "$DESKTOPS_DST/$name" > /dev/null 2>&1; then
-            sudo cp "$df" "$DESKTOPS_DST/$name"
-            sudo chmod 644 "$DESKTOPS_DST/$name"
+        name=${df##*/}
+        stubs+=("$name")
+        dst="$DESKTOPS_DST/$name"
+        if needs_copy "$df" "$dst"; then
+            content=$(<"$df")
+            [[ "$content" != *CHARD-STUB* ]] && continue
+            as_root cp "$df" "$dst" 2>/dev/null || continue
+            as_root chmod 644 "$dst" 2>/dev/null
             changed=$((changed+1))
         fi
     done
+
+    if [ ${#stubs[@]} -gt 0 ]; then
+        printf '%s\n' "${stubs[@]}" > "$MANIFEST" 2>/dev/null
+    fi
 
     for installed in "$DESKTOPS_DST"/chard-*.desktop; do
         [ -f "$installed" ] || continue
-        grep -q 'CHARD-STUB' "$installed" 2>/dev/null || continue
-        local name=$(basename "$installed")
-        if [ ! -f "$DESKTOPS_SRC/$name" ]; then
-            sudo rm -f "$installed"
-            changed=$((changed+1))
-            echo "${YELLOW}[chard_bridge_daemon] removed stale stub: ${BOLD}$name ${RESET}"
-        fi
+        name=${installed##*/}
+        [ -f "$DESKTOPS_SRC/$name" ] && continue
+        content=$(<"$installed")
+        [[ "$content" != *CHARD-STUB* ]] && continue
+        as_root rm -f "$installed" 2>/dev/null
+        changed=$((changed+1))
+        echo "${YELLOW}[chard_bridge_daemon] removed stale stub: ${BOLD}$name ${RESET}"
     done
 
     if [ $changed -gt 0 ]; then
-        sudo update-desktop-database "$DESKTOPS_DST" 2>/dev/null
+        as_root update-desktop-database "$DESKTOPS_DST" 2>/dev/null
         echo "${GREEN}[chard_bridge_daemon] synced ${BOLD}$changed${RESET}${GREEN} desktop changes${RESET}"
     fi
 }
 
+ICON_COPIED=0
+mirror_icon_dir() {
+    local dir="$1" icon_name="$2" want_px="$3"
+    local size src dst px stem files f big=0
+    local -A square=() plain=()
+
+    files=( "$dir"/*.png )
+    for f in "${files[@]}"; do
+        stem=${f##*/}
+        stem=${stem%.png}
+        [[ "$stem" =~ ^([0-9]+)(-square)?$ ]] || continue
+        size=${BASH_REMATCH[1]}
+        if [ -n "${BASH_REMATCH[2]}" ]; then square[$size]="$f"; else plain[$size]="$f"; fi
+        (( size > big )) && big=$size
+    done
+    (( big == 0 )) && return 0
+
+    for size in $ICON_SIZES; do
+        src="${square[$size]:-${plain[$size]:-}}"
+        [ -n "$src" ] || continue
+        dst="$HICOLOR/${size}x${size}/apps/$icon_name.png"
+        if needs_copy "$src" "$dst"; then
+            as_root cp "$src" "$dst" 2>/dev/null || continue
+            ICON_COPIED=$((ICON_COPIED+1))
+        fi
+    done
+
+    if [ "$want_px" = 1 ]; then
+        src="${square[$big]:-${plain[$big]:-}}"
+        px="$PIXMAPS_DST/$icon_name.png"
+        needs_copy "$src" "$px" && as_root cp "$src" "$px" 2>/dev/null
+    fi
+    return 0
+}
+
 sync_icons() {
-    local count=0
-    for app_icon_dir in "$ICONS_SRC"/*/; do
-        [ -d "$app_icon_dir" ] || continue
+    local dir name icon_name size px
 
-        local icon_name_file="$app_icon_dir/.icon_name"
-        [ -f "$icon_name_file" ] || continue
-        local icon_name=$(cat "$icon_name_file")
-
-        for size in $ICON_SIZES; do
-            local src=$(pick_icon "$app_icon_dir" "$size")
-            [ -f "$src" ] || continue
-
-            local dst_dir="/usr/share/icons/hicolor/${size}x${size}/apps"
-            sudo mkdir -p "$dst_dir"
-            local dst="$dst_dir/${icon_name}.png"
-
-            if [ ! -f "$dst" ] || ! diff -q "$src" "$dst" > /dev/null 2>&1; then
-                sudo cp "$src" "$dst"
-                count=$((count+1))
-            fi
-
-            local px="$PIXMAPS_DST/${icon_name}.png"
-            if [ ! -f "$px" ] || ! diff -q "$src" "$px" > /dev/null 2>&1; then
-                sudo mkdir -p "$PIXMAPS_DST"
-                sudo cp "$src" "$px"
-            fi
-        done
+    [ -d "$PIXMAPS_DST" ] || as_root mkdir -p "$PIXMAPS_DST" 2>/dev/null
+    for size in $ICON_SIZES; do
+        px="$HICOLOR/${size}x${size}/apps"
+        [ -d "$px" ] || as_root mkdir -p "$px" 2>/dev/null
     done
 
-    for icon_dir in "$STAGE_SRC"/*/; do
-        [ -d "$icon_dir" ] || continue
-        local icon_name=$(basename "$icon_dir")
-        for size in $ICON_SIZES; do
-            local src=$(pick_icon "$icon_dir" "$size")
-            [ -f "$src" ] || continue
-            local dst="/usr/share/icons/hicolor/${size}x${size}/apps/${icon_name}.png"
-            sudo mkdir -p "$(dirname "$dst")"
-            if [ ! -f "$dst" ] || ! diff -q "$src" "$dst" > /dev/null 2>&1; then
-                sudo cp "$src" "$dst"
-                count=$((count+1))
-            fi
-        done
+    ICON_COPIED=0
+
+    for dir in "$ICONS_SRC"/*; do
+        [ -d "$dir" ] || continue
+        [ -f "$dir/.icon_name" ] || continue
+        icon_name=$(<"$dir/.icon_name")
+        [ -n "$icon_name" ] || continue
+        mirror_icon_dir "$dir" "$icon_name" 1
     done
 
-    if [ $count -gt 0 ]; then
-        sudo gtk-update-icon-cache /usr/share/icons/hicolor 2>/dev/null || true
-        echo "${BLUE}[chard_bridge_daemon] mirrored ${BOLD}$count${RESET} ${BLUE}icons${RESET}"
+    for dir in "$STAGE_SRC"/*; do
+        [ -d "$dir" ] || continue
+        name=${dir##*/}
+        mirror_icon_dir "$dir" "$name" 0
+    done
+
+    if [ $ICON_COPIED -gt 0 ]; then
+        as_root gtk-update-icon-cache "$HICOLOR" 2>/dev/null || true
+        echo "${BLUE}[chard_bridge_daemon] mirrored ${BOLD}$ICON_COPIED${RESET} ${BLUE}icons${RESET}"
     fi
 }
 
@@ -395,20 +440,40 @@ run_daemon() {
     sync_desktops
     sync_icons
     heartbeat
+    stamp
 
     echo
     echo "${GREEN}[chard_bridge_daemon] monitoring shortcut folder...${RESET}"
+    echo "${CYAN}[chard_bridge_daemon] poll ${POLL_INTERVAL}s, deep pass every ${DEEP_INTERVAL}s${RESET}"
 
+    local waited=0 dirty beat=0
     while true; do
+        dirty=0
         if [ -f "$SYNC_TRIGGER" ]; then
-            rm -f "$SYNC_TRIGGER"
+            rm -f "$SYNC_TRIGGER" 2>/dev/null
+            dirty=1
+        elif tree_changed; then
+            dirty=1
+        elif [ $waited -ge $DEEP_INTERVAL ]; then
+            dirty=1
+        fi
+
+        if [ $dirty -gt 0 ]; then
             sync_desktops
             sync_icons
+            heartbeat
+            stamp
+            waited=0
         fi
-        sleep 30
-        sync_desktops
-        sync_icons
-        heartbeat
+
+        if [ $beat -ge 30 ]; then
+            heartbeat
+            beat=0
+        fi
+
+        sleep $POLL_INTERVAL
+        waited=$((waited + POLL_INTERVAL))
+        beat=$((beat + POLL_INTERVAL))
     done
 }
 
@@ -517,7 +582,7 @@ case "${1:-run}" in
     startup) cmd_startup ;;
     stop)    cmd_stop ;;
     status)  _cmd_status ;;
-    sync)    ensure_bridge; sync_desktops; sync_icons; heartbeat ;;
+    sync)    ensure_bridge; sync_desktops; sync_icons; heartbeat; stamp ;;
     bridge)  ensure_bridge; echo "${GREEN}[chard_bridge_daemon] /bin/chard_bridge installed${RESET}" ;;
     run|"")  run_daemon ;;
     *)       echo "Usage: $0 {startup|stop|status|sync|bridge}" ;;
