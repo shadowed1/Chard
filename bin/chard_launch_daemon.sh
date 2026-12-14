@@ -77,7 +77,7 @@ stop_daemon() {
         note "${YELLOW}[chard_launch_daemon] no running daemon found${RESET}"
     else
         for pid in $pids; do
-            note "${CYAN}[chard_launch_daemon] stopping daemon pid $pid${RESET}"
+            #note "${CYAN}[chard_launch_daemon] stopping daemon pid $pid${RESET}"
             kill -TERM "$pid" 2>/dev/null
             waited=0
             while [ "$waited" -lt 10 ]; do
@@ -90,10 +90,10 @@ stop_daemon() {
                 kill -9 "$pid" 2>/dev/null
             fi
         done
-        note "${YELLOW}[chard_launch_daemon] daemon stopped${RESET}"
+        #note "${YELLOW}[chard_launch_daemon] daemon stopped${RESET}"
     fi
     clear_lock
-    note "${YELLOW}[chard_launch_daemon] lock removed: $LOCK${RESET}"
+  #  note "${YELLOW}[chard_launch_daemon] lock removed: $LOCK${RESET}"
     return 0
 }
 
@@ -101,22 +101,22 @@ status_daemon() {
     local pids pid
     pids=$(daemon_pids)
     if [ -z "$pids" ]; then
-        echo "${YELLOW}[chard_launch_daemon] not running${RESET}"
+        echo "${YELLOW}[chard_launch_daemon] stopped${RESET}"
     else
         for pid in $pids; do
             echo "${GREEN}[chard_launch_daemon] running: pid $pid${RESET}"
         done
     fi
-    echo "${BLUE}"
-    echo "shared dir : $SHARED"
-    echo "watch dir  : $WATCH_DIR"
-    echo "lock file  : $LOCK$( [ -f "$LOCK" ] && echo ' (present)' )"
-    if [ -f "$REGISTRY" ]; then
-        echo "registry   : $(wc -l < "$REGISTRY") shortcuts"
-    else
-        echo "registry   : none yet"
-    fi
-    echo "${RESET}"
+    #echo "${BLUE}"
+    #echo "shared dir : $SHARED"
+    #echo "watch dir  : $WATCH_DIR"
+    #echo "lock file  : $LOCK$( [ -f "$LOCK" ] && echo ' (present)' )"
+    #if [ -f "$REGISTRY" ]; then
+    #    echo "registry   : $(wc -l < "$REGISTRY") shortcuts"
+    #else
+    #    echo "registry   : none yet"
+    #fi
+    #echo "${RESET}"
     exit 0
 }
 
