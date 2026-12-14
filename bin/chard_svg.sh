@@ -51,6 +51,7 @@ done
 [ -z "$SHARED" ] && SHARED="$HOME/MyFiles/Downloads"
 STAGE="$SHARED/.chard_icons/icons_src"
 mkdir -p "$STAGE"
+sudo chown -R 1000:1000 $SHARED/.chard_icons/ 2>/dev/null
 
 ICON_ROOTS=(
     "/usr/share/icons/hicolor"
