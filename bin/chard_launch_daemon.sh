@@ -1,11 +1,12 @@
 #!/bin/bash
 # shadowed1
-
-#   chard_launch_daemon              runs inside chard
-#   chard_launch_daemon              watch forever (started by chard_sommelier)
+#   chard_launch_daemon              runs inside Chard
 #   chard_launch_daemon --once       process the queue once and exit
 #   chard_launch_daemon --dry-run    resolve and print, do not launch
 #   chard_launch_daemon --list       print the registry the resolver sees
+#   chard_launch_daemon --stop       kill the running daemon and remove its lock
+#   chard_launch_daemon --status     report whether the daemon is running
+#   chard_launch_daemon --restart    stop the daemon then start it again
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -18,15 +19,12 @@ RESET=$'\033[0m'
 
 CHARD_HOME=$(cat /.chard_home 2>/dev/null | tr -d '[:space:]')
 [ -z "$CHARD_HOME" ] && CHARD_HOME="home/chronos"
-
 SHARED="/$CHARD_HOME/user/MyFiles/Downloads/.chard_icons"
-
 WATCH_DIR="$SHARED/launch"
 REGISTRY="$SHARED/.chard_registry"
 ALIASES_FILE="$SHARED/.chard_aliases"
 DAEMON_LOG="$SHARED/.launch_daemon_log"
 LOCK="$SHARED/.launch_daemon.lock"
-
 DRY_RUN=0
 ONCE=0
 MODE="watch"
@@ -35,11 +33,100 @@ for a in "$@"; do
         --dry-run) DRY_RUN=1 ;;
         --once)    ONCE=1 ;;
         --list)    MODE="list" ;;
-        --help|-h) echo "Usage: $0 [--dry-run] [--once] [--list]"; exit 0 ;;
+        stop|--stop)     MODE="stop" ;;
+        status|--status) MODE="status" ;;
+        restart|--restart) MODE="restart" ;;
+        --help|-h) echo "Usage: $0 [--dry-run] [--once] [--list] [--stop] [--status] [--restart]"; exit 0 ;;
     esac
 done
 
 mkdir -p "$SHARED" "$WATCH_DIR" 2>/dev/null
+
+note() {
+    local line="$*"
+    echo "$line"
+    printf '%s\n' "[$(date '+%Y-%m-%d %H:%M:%S')] $(printf '%s' "$line" | sed -E 's/\\\[\\e\[[0-9;]*m\\]//g; s/\x1b\[[0-9;]*m//g')" >> "$DAEMON_LOG" 2>/dev/null
+}
+
+is_daemon_pid() {
+    local pid="$1" comm cmd
+    [ -n "$pid" ] && [ "$pid" != "$$" ] || return 1
+    [ -r "/proc/$pid/comm" ] || return 1
+    comm=$(cat "/proc/$pid/comm" 2>/dev/null)
+    [ "$comm" = "chard_launch_da" ] || return 1
+    cmd=$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | sed 's/  *$//')
+    printf '%s' "$cmd" | grep -Eq 'chard_launch_daemon$'
+}
+
+daemon_pids() {
+    local pid
+    for pid in /proc/[0-9]*; do
+        pid=${pid#/proc/}
+        is_daemon_pid "$pid" && echo "$pid"
+    done
+}
+
+clear_lock() {
+    rm -f "$LOCK" 2>/dev/null
+}
+
+stop_daemon() {
+    local pids pid waited
+    pids=$(daemon_pids)
+    if [ -z "$pids" ]; then
+        note "${YELLOW}[chard_launch_daemon] no running daemon found${RESET}"
+    else
+        for pid in $pids; do
+            note "${CYAN}[chard_launch_daemon] stopping daemon pid $pid${RESET}"
+            kill -TERM "$pid" 2>/dev/null
+            waited=0
+            while [ "$waited" -lt 10 ]; do
+                is_daemon_pid "$pid" || break
+                sleep 0.2
+                waited=$((waited + 1))
+            done
+            if is_daemon_pid "$pid"; then
+                note "${YELLOW}[chard_launch_daemon] pid $pid did not exit, sending SIGKILL${RESET}"
+                kill -9 "$pid" 2>/dev/null
+            fi
+        done
+        note "${GREEN}[chard_launch_daemon] daemon stopped${RESET}"
+    fi
+    clear_lock
+    note "${GREEN}[chard_launch_daemon] lock removed: $LOCK${RESET}"
+    return 0
+}
+
+status_daemon() {
+    local pids pid
+    pids=$(daemon_pids)
+    if [ -z "$pids" ]; then
+        echo "${YELLOW}[chard_launch_daemon] not running${RESET}"
+    else
+        for pid in $pids; do
+            echo "${GREEN}[chard_launch_daemon] running: pid $pid${RESET}"
+        done
+    fi
+    echo "  shared dir : $SHARED"
+    echo "  watch dir  : $WATCH_DIR"
+    echo "  lock file  : $LOCK$( [ -f "$LOCK" ] && echo ' (present)' )"
+    if [ -f "$REGISTRY" ]; then
+        echo "  registry   : $(wc -l < "$REGISTRY") shortcuts"
+    else
+        echo "  registry   : none yet"
+    fi
+    exit 0
+}
+
+if [ "$MODE" = "stop" ] || [ "$MODE" = "status" ]; then
+    [ "$MODE" = "stop" ] && stop_daemon
+    status_daemon
+    exit 0
+fi
+
+if [ "$MODE" = "restart" ]; then
+    stop_daemon
+fi
 
 if command -v flock >/dev/null 2>&1; then
     exec 9>"$LOCK" 2>/dev/null
@@ -49,12 +136,6 @@ if command -v flock >/dev/null 2>&1; then
     fi
     printf '%s\n' "$$" >&9 2>/dev/null
 fi
-
-note() {
-    local line="$*"
-    echo "$line"
-    printf '%s\n' "[$(date '+%Y-%m-%d %H:%M:%S')] $(printf '%s' "$line" | sed -E 's/\\\[\\e\[[0-9;]*m\\]//g; s/\x1b\[[0-9;]*m//g')" >> "$DAEMON_LOG" 2>/dev/null
-}
 
 if [ -f "$ALIASES_FILE" ]; then
     declare -A ALIASES
@@ -207,6 +288,8 @@ else
     DISPLAY=$(ls /tmp/.X11-unix/ 2>/dev/null | sed 's/^X/:/' | head -1)
     export DISPLAY="${DISPLAY:-:0}"
 fi
+
+trap 'exit 0' TERM INT
 
 if [ "$ONCE" != "1" ]; then
     echo "${CYAN}[chard_launch_daemon] DISPLAY=$DISPLAY watching $WATCH_DIR ${RESET}"
