@@ -9,6 +9,7 @@
 # chard_shortcut clean      -> remove every Chard stub + icon dir
 # chard_shortcut force      -> sync, overwriting files that already exist
 
+
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -66,8 +67,14 @@ write_if_absent() {
 }
 
 files_match() {
-    local a="$1" b="$2"
+    local a="$1" b="$2" ha hb
     [ -f "$a" ] && [ -f "$b" ] || return 1
+    if command -v md5sum >/dev/null 2>&1; then
+        ha=$(md5sum "$a" 2>/dev/null); ha=${ha%% *}
+        hb=$(md5sum "$b" 2>/dev/null); hb=${hb%% *}
+        [ "$ha" = "$hb" ] && return 0
+        return 1
+    fi
     [ "$(cat "$a")" = "$(cat "$b")" ]
 }
 
@@ -79,6 +86,35 @@ sync_icon() {
     fi
     sudo cp "$src" "$dest" && sudo chmod 644 "$dest"
     return 0
+}
+
+icon_signature() {
+    local dir="$1" size
+    for size in 256 128 96 64; do
+        [ -f "$dir/$size.png" ] && { md5sum "$dir/$size.png" | cut -d' ' -f1; return; }
+    done
+    echo none
+}
+
+steam_icon_gap() {
+    local missing=0 icon
+    [ -f "$SHARED/.chard_registry" ] || return 0
+    while IFS='' read -r line; do
+        icon=$(echo "$line" | cut -f4)
+        case "$icon" in steam*) ;; *) continue ;; esac
+        [ -f "$SHARED/icons_src/$icon/128.png" ] || missing=$((missing + 1))
+    done < "$SHARED/.chard_registry"
+    echo "$missing"
+}
+
+build_steam_icons() {
+    [ "${CHARD_AUTO_ICONS:-1}" = "1" ] || return 0
+    [ -f "$CHARD_ROOT/bin/chard_steam_icons" ] || return 0
+    gap=$(steam_icon_gap)
+    [ "$gap" = "0" ] && return 0
+    echo "  ${YELLOW}building $gap missing Steam icon set(s) inside Chard${RESET}"
+    timeout 180 nice -n 19 sudo chroot "$CHARD_ROOT" /bin/bash -c \
+        'HOME=/home/chronos PATH=/bin:/usr/bin /bin/chard_steam_icons --quiet'
 }
 
 replace_if_changed() {
@@ -266,13 +302,33 @@ install_icons() {
     mkdir -p "$shared_icon_dir"
 
     local new=0 present=0 best_src=""
+    local sig stamp want
+    want=$(echo $ICON_SIZES | wc -w)
+    sig=$(icon_signature "$staged_dir")
+    stamp="$SHARED/.icon_stamp/$app_id"
+
+    cached=0
+    for size in $ICON_SIZES; do
+        exists_root "$icon_dir/$size.png" && cached=$((cached + 1))
+    done
+    if [ "$FORCE" != "1" ] && [ "$sig" != "none" ] && [ -f "$stamp" ] &&
+       [ "$(cat "$stamp")" = "$sig" ] && [ "$cached" = "$want" ] &&
+       files_match "$staged_dir/128.png" "$icon_dir/128.png" &&
+       [ -f "$CHRONOS_USER_DIR/crostini.icons/$app_id/icon_100p.png" ]; then
+        echo "0 $cached"
+        return
+    fi
 
     if [ -d "$staged_dir" ]; then
         for size in $ICON_SIZES; do
             src="$staged_dir/$size.png"
             [ -f "$src" ] || continue
             sync_icon "$src" "$icon_dir/$size.png" && new=$((new + 1))
+            # Ash prefers mask_<size>.png; hand it the same disc so it never
+            # falls back to a generic white circle for a running window.
+            sync_icon "$src" "$icon_dir/mask_$size.png"
             install_file_plain "$src" "$shared_icon_dir/$size.png"
+            install_file_plain "$src" "$shared_icon_dir/mask_$size.png"
             exists_root "$icon_dir/$size.png" && present=$((present + 1))
             [ -z "$best_src" ] && best_src="$src"
         done
@@ -323,15 +379,18 @@ install_icons() {
     crostini_dir="$CHRONOS_USER_DIR/crostini.icons/$app_id"
     if [ -d "$CHRONOS_USER_DIR/crostini.icons" ] && [ -d "$staged_dir" ]; then
         sudo mkdir -p "$crostini_dir"
-        sudo chmod 755 "$crostini_dir" 2>/dev/null
-        [ -f "$staged_dir/128.png" ] && sync_icon "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
-        [ -f "$staged_dir/256.png" ] && sync_icon "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
-        [ -f "$staged_dir/256.png" ] && sync_icon "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
+        [ -f "$staged_dir/128.png" ] && sudo cp "$staged_dir/128.png" "$crostini_dir/icon_100p.png"
+        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_200p.png"
+        [ -f "$staged_dir/256.png" ] && sudo cp "$staged_dir/256.png" "$crostini_dir/icon_300p.png"
+        sudo chmod 644 "$crostini_dir" 2>/dev/null
         sudo chmod 644 "$crostini_dir"/*.png 2>/dev/null
-        sudo chown 1000:1000 "$crostini_dir" 2>/dev/null
     fi
 
     sudo chown -R 1000:1000 "$icon_dir" 2>/dev/null
+    if [ "$sig" != "none" ]; then
+        mkdir -p "$SHARED/.icon_stamp" 2>/dev/null
+        echo "$sig" > "$stamp" 2>/dev/null
+    fi
     echo "$new $present"
 }
 
@@ -341,7 +400,8 @@ generate_app_id() {
         tr '0123456789ABCDEF' 'abcdefghijklmnop'
 }
 
-mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons"
+mkdir -p "$SHARED/desktops" "$SHARED/launch" "$SHARED/icons" "$SHARED/.icon_stamp"
+build_steam_icons
 
 LOCK_DIR="$SHARED/.sync.lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
@@ -365,7 +425,6 @@ count_new=0
 skipped=0
 iconless=0
 stubs_skipped=0
-stub_updated=0
 
 for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLATPAK"/*.desktop; do
     [ -f "$df" ] || continue
@@ -404,8 +463,7 @@ for df in "$CHARD_APPS"/*.desktop "$CHARD_APPS_USER"/*.desktop "$CHARD_APPS_FLAT
     [ "$icons_total" = "0" ] && iconless=$((iconless+1))
 
     stub="$SHARED/desktops/chard-${desktop_file_id}.desktop"
-    stub_tmp="$SHARED/desktops/.tmp-chard-${desktop_file_id}.desktop"
-    cat > "$stub_tmp" << DESKTOP
+    if write_if_absent "$stub" << DESKTOP
 [Desktop Entry]
 Type=Application
 Name=$name
@@ -415,13 +473,8 @@ Terminal=false
 NoDisplay=false
 StartupWMClass=$wm_class
 DESKTOP
-
-    if [ ! -e "$stub" ]; then
-        mv "$stub_tmp" "$stub"
-        chmod 644 "$stub"
+    then
         count_new=$((count_new+1))
-    elif replace_if_changed "$stub_tmp" "$stub"; then
-        stub_updated=$((stub_updated+1))
     else
         stubs_skipped=$((stubs_skipped+1))
     fi
@@ -476,9 +529,9 @@ touch "$SHARED/.sync_now"
 sudo chown -R 1000:1000 /home/chronos/user/MyFiles/Downloads/.chard_icons/
 
 echo
-echo "${GREEN}${BOLD}$count shortcuts registered (${BOLD}$count_new${RESET} ${GREEN}new, ${BOLD}$stub_updated${RESET} ${GREEN}updated, ${BOLD}$stubs_skipped${RESET} ${GREEN}unchanged). Skipped $skipped non-app entries.${RESET}"
-if [ "$iconless" -gt 0 ]; then
-    echo "${YELLOW}$iconless app(s) have no icon - run ${BOLD}chard_svg${RESET} inside Chard.${RESET}"
+echo "${GREEN}${BOLD}$count shortcuts registered (${BOLD}$count_new${RESET} ${GREEN}new, ${BOLD}$stubs_skipped${RESET} ${GREEN}already existed). Skipped $skipped non-app entries.${RESET}"
+if [ "$stubs_skipped" -gt 0 ]; then
+    echo "${YELLOW}${stubs_skipped} existing stub(s) left untouched - use ${BOLD}chard_shortcut force${RESET} to rebuild them.${RESET}"
 fi
 if [ "$iconless" -gt 0 ]; then
     echo "${YELLOW}${iconless} app(s) still have no icon - run chard_svg inside Chard.${RESET}"
