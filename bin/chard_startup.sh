@@ -92,7 +92,7 @@ chard_boot_setup() {
                     fi
                     sudo chmod 644 /etc/init/chard_baguette.conf
                     sudo initctl reload-configuration 2>/dev/null
-                    echo "${GREEN}Crostini startup enabled (60s delay after login).${RESET}"
+                    echo "${GREEN}Crostini startup enabled (120s delay after login for safety).${RESET}"
 					sleep 0.5
                     echo ""
                     break
