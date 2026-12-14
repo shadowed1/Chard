@@ -457,6 +457,7 @@ download_file() {
         #sudo $CHARD_ROOT/bin/killall -9 steam 2>/dev/null
 		#sudo $CHARD_ROOT/bin/killall -9 powercontrol-gui 2>/dev/null
 		#sudo $CHARD_ROOT/bin/killall -9 gedit 2>/dev/null
+		sudo $CHARD_ROOT/bin/chard_launch_daemon stop 2>/dev/null
 		sudo $CHARD_ROOT/bin/killall -9 chard_launch_daemon 2>/dev/null
 		sudo $CHARD_ROOT/bin/killall -9 chardwire 2>/dev/null
 		sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
