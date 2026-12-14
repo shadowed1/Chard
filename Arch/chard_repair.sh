@@ -273,6 +273,16 @@ FILES=(
 	"bin/virtm.c|$CHARD_ROOT/tmp/virtm.c|1"
 	"bin/rainbow.sh|$CHARD_ROOT/bin/rainbow|1"
 	"bin/chard_browser.sh|$CHARD_ROOT/bin/chard_browser|1"
+	"bin/chard_sudo.sh|$CHARD_ROOT/bin/chard_sudo|1"
+	"bin/charon.sh|$CHARD_ROOT/bin/charon|1"
+	"bin/charon_daemon.sh|$CHARD_ROOT/bin/charon_daemon|1"
+	"bin/chard_bindfs.sh|$CHARD_ROOT/bin/chard_bindfs|1"
+	"bin/chard_hidraw.sh|$CHARD_ROOT/bin/chard_hidraw|1"
+	"bin/chard_virtio.sh|$CHARD_ROOT/bin/chard_virtio|1"
+	"bin/vulkan_for_mali.sh|$CHARD_ROOT/bin/vulkan_for_mali|1"
+	"Arch/chard_gpu_sr_setup.sh|$CHARD_ROOT/bin/chard_gpu_sr_setup|1"
+	"bin/chard_modetest.sh|$CHARD_ROOT/bin/chard_modetest|1"
+	"bin/chard_steam_icons.py|$CHARD_ROOT/bin/chard_steam_icons|1"
 )
 
 for entry in "${FILES[@]}"; do
