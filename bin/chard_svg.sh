@@ -191,6 +191,7 @@ for size in sizes:
         pass
 PY
         if [ -n "$sig" ]; then
+            sudo chown -R 1000:1000 $outdir 2>/dev/null
             echo "$sig" > "$outdir/.staged" 2>/dev/null || true
         fi
         return 0
