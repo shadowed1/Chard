@@ -43,7 +43,7 @@ install_file() {
     if [ "$FORCE" != "1" ] && exists_root "$dest"; then
         return 1
     fi
-    sudo cp "$src" "$dest" && sudo chmod 644 "$dest"
+    sudo cp "$src" "$dest" && sudo chmod 644 "$dest" 2>/dev/null
     return 0
 }
 
@@ -52,7 +52,7 @@ install_file_plain() {
     if [ -e "$dest" ] && files_match "$src" "$dest"; then
         return 1
     fi
-    cp "$src" "$dest"
+    sudo cp "$src" "$dest" && sudo chmod 644 "$dest" 2>/dev/null
     return 0
 }
 
@@ -84,7 +84,7 @@ sync_icon() {
     if [ -f "$dest" ] && files_match "$src" "$dest"; then
         return 1
     fi
-    sudo cp "$src" "$dest" && sudo chmod 644 "$dest"
+    sudo cp "$src" "$dest" && sudo chmod 644 "$dest" 2>/dev/null
     return 0
 }
 
@@ -235,7 +235,8 @@ if [ "$CMD" = "clean" ]; then
         sudo rm -rf "/home/user/$U_HASH/app_service/icons/$id" 2>/dev/null
         rm -rf "$SHARED/icons/$id"
     done
-    touch "$SHARED/.sync_now"
+    sudo touch "$SHARED/.sync_now" 2>/dev/null
+	sudo chown 1000:1000 "$SHARED/.sync_now" 2>/dev/null
     echo "${RED}Done. Run chard_shortcut again to rebuild.${RESET}"
     exit 0
 fi
@@ -385,9 +386,9 @@ install_icons() {
     if exists_root "$icon_dir/icon.png" && [ "$FORCE" != "1" ] && [ "$new" = "0" ]; then
         :
     elif [ -f "$icon_dir/256.png" ]; then
-        sudo cp "$icon_dir/256.png" "$icon_dir/icon.png"
+        sudo cp "$icon_dir/256.png" "$icon_dir/icon.png" 2>/dev/null
     elif [ -f "$icon_dir/128.png" ]; then
-        sudo cp "$icon_dir/128.png" "$icon_dir/icon.png"
+        sudo cp "$icon_dir/128.png" "$icon_dir/icon.png" 2>/dev/null
     fi
     sudo chmod 644 "$icon_dir/icon.png" 2>/dev/null
 
