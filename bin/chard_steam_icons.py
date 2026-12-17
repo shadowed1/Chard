@@ -11,6 +11,8 @@
   chard_steam_icons --force                          rebuild the icon sets even when nothing changed
   chard_steam_icons --fill=none|edge|RRGGBB|shelf    how the corners outside the disc are painted
   chard_steam_icons --zoom=1.2                       magnify the artwork before clipping to the circle
+  chard_steam_icons --art=icon|cover                 real app icon (default) or the store artwork
+  chard_steam_icons --big=icon|cover                 what 96/128/256 are drawn from when the icon is small
   chard_steam_icons --list                           print the recorded identities
   chard_steam_icons --quiet                          keep the output short
 """
@@ -50,6 +52,16 @@ for arg in sys.argv:
             ZOOM = float(arg.split("=", 1)[1])
         except (IndexError, ValueError):
             pass
+
+ART = "icon"
+BIG_ART = "icon"
+for arg in sys.argv:
+    if arg.startswith("--art"):
+        value = arg.split("=", 1)[1] if "=" in arg else "icon"
+        ART = value if value in ("icon", "cover") else "icon"
+    if arg.startswith("--big"):
+        value = arg.split("=", 1)[1] if "=" in arg else "icon"
+        BIG_ART = value if value in ("icon", "cover") else "icon"
 
 FILL = "none"
 for arg in sys.argv:
@@ -108,6 +120,10 @@ USER_ICONS = os.path.expanduser("~/.local/share/icons/hicolor")
 ICON_SIZES = (16, 24, 32, 48, 64, 96, 128, 256)
 STEAM_BG = (20, 32, 44)
 MIN_OPAQUE = 0.55
+
+ICON_RE = re.compile(r"^[0-9a-f]{40}\.(jpg|jpeg|png)$")
+BANNER_WORDS = ("hero", "header", "banner", "capsule", "cover", "wallpaper",
+                "background", "blur")
 
 SKIP_WORDS = ("unityplayer", "launcher", "loader", "updater", "installer", "setup",
               "wineserver", "wine", "preloader", "runtime", "pressure-vessel",
@@ -194,17 +210,7 @@ def binaries(root):
 
 
 def derive_identity(app, home):
-    """Best WM_CLASS for an installed Steam title, without launching it.
-
-    Ash matches a window by the WM_CLASS *class* string that sommelier reports.
-    A native Linux build names its window after the executable.
-    
-    A Windows build run through Proton has no Linux
-    executable at all, and wine names the window after Steam's launcher:
-    "steam_app_<appid>"
-    
-    If the install folder contains a real ELF, it uses the basename
-    If it contains only PE files, the class is steam_app_<appid>
+    """Best WM_CLASS guess for an installed Steam title without launching it.
     """
     name = app["name"]
     gameslug = slug(name)
@@ -373,9 +379,63 @@ def disc_icon(im, size, fill=None):
     return out
 
 
-def art_source(home, appid, stem=None):
-    """Best guess
+def load_image(path):
+    try:
+        im = Image.open(path)
+        im.load()
+        return im
+    except Exception:
+        return None
+
+
+def icon_art(home, appid, installdir=""):
+    """The real per-title icon.
+
+    Steam keeps it in appcache/librarycache/<appid>/ under a hashed filename
+    (32x32); the install folder often ships its own .ico or GameIcon.png.
+    Store art (header.jpg, library_600x900.jpg, library_hero.jpg, logo.png)
+    is never an icon, so it is scored in a tier below this one.
     """
+    found = []
+    cache = os.path.join(home, "appcache", "librarycache", appid)
+    for path in glob.glob(os.path.join(cache, "*")):
+        name = os.path.basename(path)
+        if os.path.isdir(path) or "blur" in name:
+            continue
+        if ICON_RE.match(name) or name.lower().startswith(("icon", "appicon", "gameicon")):
+            im = load_image(path)
+            if im and min(im.size) >= 16:
+                found.append((3000 + min(im.size), path, im, "steam icon"))
+    root = os.path.join(home, "steamapps", "common", installdir)
+    if installdir and os.path.isdir(root):
+        wanted = ""
+        for path in glob.glob(os.path.join(root, "*.desktop")):
+            try:
+                for line in open(path, errors="ignore"):
+                    if line.startswith("Icon="):
+                        wanted = line[5:].strip().lower()
+                        break
+            except OSError:
+                pass
+        for dirpath, dirnames, filenames in os.walk(root):
+            if dirpath[len(root):].count("/") > 1:
+                continue
+            for fn in filenames:
+                low = fn.lower()
+                if not low.endswith((".ico", ".png", ".jpg", ".jpeg")):
+                    continue
+                if any(word in low for word in BANNER_WORDS):
+                    continue
+                if not (low.endswith(".ico") or "icon" in low or "logo" in low or low == wanted):
+                    continue
+                path = os.path.join(dirpath, fn)
+                im = load_image(path)
+                if im and min(im.size) >= 16:
+                    found.append((2800 + min(im.size), path, im, "game icon"))
+    return found
+
+
+def cover_art(home, appid, stem=None):
     stem = stem or "steam_icon_%s" % appid
     candidates = []
     for root in (USER_ICONS, "/usr/share/icons/hicolor", "/usr/share/pixmaps"):
@@ -421,7 +481,17 @@ def art_source(home, appid, stem=None):
         opaque, _, _ = quality(im)
         if opaque >= 0.5 and min(im.size) >= 24:
             candidates.append((150 + min(im.size), path, im, "library tile"))
-    if not candidates:
+    return candidates
+
+
+def art_source(home, appid, stem=None, installdir=""):
+    """Pick the artwork for one title: the true icon beats the store art.
+    """
+    stem = stem or "steam_icon_%s" % appid
+    icons = icon_art(home, appid, installdir)
+    covers = cover_art(home, appid, stem)
+    pool = icons + covers if ART == "icon" else covers + icons
+    if not pool:
         stored = os.path.join(ICON_STAGE, stem, "source.png")
         if os.path.isfile(stored):
             try:
@@ -431,7 +501,7 @@ def art_source(home, appid, stem=None):
             except Exception:
                 return None
         return None
-    best = max(candidates, key=lambda c: c[0])
+    best = max(pool, key=lambda c: c[0])
     stored = os.path.join(ICON_STAGE, stem, "source.png")
     if best[3] == "previous set" and os.path.isfile(stored):
         try:
@@ -441,24 +511,32 @@ def art_source(home, appid, stem=None):
                 return (best[0], stored, im, "cached source")
         except Exception:
             pass
-    candidates.sort(key=lambda c: c[0], reverse=True)
-    return candidates[0]
+    pool.sort(key=lambda c: c[0], reverse=True)
+    return pool[0]
 
 
-def build_icon(home, appid, stem=None, to_hicolor=True):
+def build_icon(home, appid, stem=None, to_hicolor=True, installdir=""):
     """shelf icon.
 
     """
     stem = stem or "steam_icon_%s" % appid
-    picked = art_source(home, appid, stem)
+    picked = art_source(home, appid, stem, installdir)
     if picked is None:
         return None
     _, source, im, kind = picked
 
+    big = im
+    if BIG_ART == "cover" and min(im.size) < 96:
+        covers = [c for c in cover_art(home, appid, stem)
+                  if c[3] != "previous set" and min(c[2].size) >= 96]
+        if covers:
+            big = max(covers, key=lambda c: c[0])[2]
+
     stamp = os.path.join(ICON_STAGE, stem, ".built")
-    params = "%s|%s|%s|%s|%d|%d" % (SHAPE, ZOOM, str(FILL), INSIDE,
-                                    int(os.path.getmtime(source)),
-                                    os.path.getsize(source))
+    params = "%s|%s|%s|%s|%s|%s|%d|%d" % (SHAPE, ZOOM, str(FILL), INSIDE,
+                                          ART, BIG_ART,
+                                          int(os.path.getmtime(source)),
+                                          os.path.getsize(source))
     if (not FORCE and os.path.isfile(stamp) and
             all(os.path.isfile(os.path.join(ICON_STAGE, stem, "%d.png" % s))
                 for s in ICON_SIZES)):
@@ -475,9 +553,10 @@ def build_icon(home, appid, stem=None, to_hicolor=True):
         pass
     written = 0
     for size in ICON_SIZES:
-        disc = disc_icon(im, size)
-        flat = flatten(square(im)).resize((size, size), Image.LANCZOS)
-        tile = disc_icon(im, size, STEAM_BG + (255,))
+        art = im if size <= 64 or big is im else big
+        disc = disc_icon(art, size)
+        flat = flatten(square(art)).resize((size, size), Image.LANCZOS)
+        tile = disc_icon(art, size, STEAM_BG + (255,))
         targets = [(os.path.join(ICON_STAGE, stem, "%d.png" % size), disc),
                    (os.path.join(ICON_STAGE, stem, "%d-square.png" % size), flat),
                    (os.path.join(ICON_STAGE, stem, "%d-tile.png" % size), tile)]
@@ -725,7 +804,7 @@ def main():
     if HAS_PIL and MODE in ("all", "icons"):
         rebuilt = 0
         for app in apps:
-            info = build_icon(home, app["appid"])
+            info = build_icon(home, app["appid"], installdir=app.get("installdir", ""))
             if info is None:
                 note(f"{YELLOW}  {app['name'][:38]}: no artwork found{RESET}")
                 continue
