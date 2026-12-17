@@ -360,13 +360,24 @@ if [ "$MODE" = "all" ] || [ "$MODE" = "steam" ]; then
             if ! command -v chard_steam_icons >/dev/null 2>&1; then
                 have=$(ls "$USER_ICONS/128x128/apps/$icon.png" 2>/dev/null)
                 if [ -z "$have" ]; then
-                    src=""
-                    for f in library_600x900.jpg header.jpg library_hero.jpg logo.png; do
-                        if [ -f "$cdir/$f" ] && [ "$(stat -c%s "$cdir/$f")" -gt 2000 ]; then
-                            src="$cdir/$f"
-                            break
-                        fi
+                    src=""; small=0
+                    for f in "$cdir"/*; do
+                        [ -f "$f" ] || continue
+                        case "${f##*/}" in
+                            library_hero.jpg|library_hero_blur.jpg|header.jpg|library_600x900.jpg|logo.png) continue ;;
+                        esac
+                        sz=$(stat -c%s "$f")
+                        [ "$sz" -ge 300 ] || continue
+                        if [ -z "$src" ] || [ "$sz" -lt "$small" ]; then src="$f"; small=$sz; fi
                     done
+                    if [ -z "$src" ]; then
+                        for f in logo.png header.jpg library_600x900.jpg library_hero.jpg; do
+                            if [ -f "$cdir/$f" ] && [ "$(stat -c%s "$cdir/$f")" -gt 2000 ]; then
+                                src="$cdir/$f"
+                                break
+                            fi
+                        done
+                    fi
                     if [ -n "$src" ]; then
                         for s in $SIZES; do
                             dest="$USER_ICONS/${s}x${s}/apps/$icon.png"
