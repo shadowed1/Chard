@@ -942,7 +942,7 @@ FILES=(
 	"Arch/chard_gpu_sr_setup.sh|$CHARD_ROOT/bin/chard_gpu_sr_setup|1"
 	"bin/chard_modetest.sh|$CHARD_ROOT/bin/chard_modetest|1"
 	"bin/chard_steam_icons.py|$CHARD_ROOT/bin/chard_steam_icons|1"
-	
+	"bin/debugd_cleanup.sh|$CHARD_ROOT/bin/debugd_cleanup|1"
 )
 
 for entry in "${FILES[@]}"; do
