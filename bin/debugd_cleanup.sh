@@ -130,7 +130,6 @@ case ${1:-run} in
       kill "$holder" && echo "${RED}debugd_cleanup stopped (pid $holder)"
     else
       rm -rf "$LOCKDIR" 2>/dev/null
-      echo "${RED}debugd_cleanup not running ${RESET}"
     fi
     ;;
   status)
