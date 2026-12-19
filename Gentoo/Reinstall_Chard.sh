@@ -15,6 +15,12 @@ if ls /.chardrc > /dev/null 2>&1; then
     exit 1
 fi
 
+# shell --isolated
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+     export HOME="${HOME:-/home/chronos/user}"
+	 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+fi
+
 cleanup_chroot() {
 		sudo stop chard 2>/dev/null
         sudo umount -l "$CHARD_ROOT/run/cras"   2>/dev/null || true
