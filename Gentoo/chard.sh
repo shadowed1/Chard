@@ -127,6 +127,12 @@ else
     exit 1
 fi
 
+# shell --isolated
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+    export HOME="${HOME:-/home/chronos/user}"
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+fi
+
 CHARD_BASH="/bin/bash"
 if [ ! -x "$CHARD_BASH" ]; then
     echo "ERROR: /bin/bash not found on host system!"
