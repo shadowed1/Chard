@@ -81,4 +81,10 @@ if [[ -f $CHARD_ROOT/usr/bin/.smrt_env.sh ]]; then
     source $CHARD_ROOT/usr/bin/.smrt_env.sh
 fi
 
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+	export HOME="${HOME:-/home/chronos/user}"
+	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+	sudo $CHARD_ROOT/bin/debugd_cleanup start & 2>/dev/null
+fi
+
 # <<< END CHARD_ENV <<<
