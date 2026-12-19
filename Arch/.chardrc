@@ -95,4 +95,10 @@ alias chard_mount='$CHARD_ROOT/bin/chard_mount'
 alias chard_unmount='$CHARD_ROOT/bin/chard_unmount'
 CR="$CHARD_ROOT"
 
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+	export HOME="${HOME:-/home/chronos/user}"
+	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+	sudo $CHARD_ROOT/bin/debugd_cleanup start 2>/dev/null
+fi
+
 # <<< END CHARD_ENV <<<
