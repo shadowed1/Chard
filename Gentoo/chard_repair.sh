@@ -15,6 +15,11 @@ echo
 
 DEFAULT_CHARD_ROOT="/usr/local/chard"
 
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+    export HOME="${HOME:-/home/chronos/user}"
+    export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+fi
+
 if [ -n "$CHARD_ROOT" ] && [ -f "$CHARD_ROOT/.install_path" ]; then
     CHARD_ROOT=$(sudo cat "$CHARD_ROOT/.install_path")
     echo -e "${CYAN}Found existing Install Path: ${BOLD}$CHARD_ROOT${RESET}"
