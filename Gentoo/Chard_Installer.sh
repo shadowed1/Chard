@@ -168,6 +168,12 @@ while true; do
 
     CHARD_TEST_EXEC="$CHARD_ROOT/.chard_write_test"
 
+	# shell --isolated
+	if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+	     export HOME="${HOME:-/home/chronos/user}"
+		 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+	fi
+
     if ! printf '#!/bin/bash\nexit 0\n' | sudo tee "$CHARD_TEST_EXEC" >/dev/null; then
         echo "${RED}[!] Could not write a test file to $CHARD_ROOT — check permissions.${RESET}"
         echo "${YELLOW}Please choose a different install path.${RESET}\n"
