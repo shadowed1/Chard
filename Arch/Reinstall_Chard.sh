@@ -15,6 +15,12 @@ if ls /.chardrc > /dev/null 2>&1; then
     exit 1
 fi
 
+# shell --isolated
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+     export HOME="${HOME:-/home/chronos/user}"
+	 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+fi
+
 USER=$(eval echo "~$CHARD_USER")
 if [ "$USER_HOME" = "/home/chronos/user" ] || [ -z "$USER_HOME" ]; then
     USER_HOME="/home/chronos/user"
