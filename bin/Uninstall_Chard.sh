@@ -16,6 +16,12 @@ if ls /.chard* > /dev/null 2>&1; then
     exit 1
 fi
 
+# shell --isolated
+if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+     export HOME="${HOME:-/home/chronos/user}"
+	 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
+fi
+
 read -r -p "${RED}${BOLD}Remove $CHARD_ROOT and Chard entry from ~/.bashrc? [y/N] ${RESET}" ans
 
 if [[ "$ans" =~ ^[Yy]$ ]]; then
