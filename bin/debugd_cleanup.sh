@@ -5,8 +5,6 @@
 # a 100% cpu usage bug occurs with debugd process - this attempts to kill zombie debugd processes
 # it might have issues
 
-# This runs on ChromeOS directly but probably can run in Chard. 
-
 RED=$'\033[31m'
 GREEN=$'\033[32m'
 YELLOW=$'\033[33m'
@@ -24,8 +22,9 @@ LOG=${LOG:-/tmp/debugd-zombie-watch.log}
 TARGET=${TARGET:-debugd}
 STALE_MIN_TIME=${STALE_MIN_TIME:-0}
 CPU_SECONDS=${CPU_SECONDS:-15}
+ZOMBIE_MAX=${ZOMBIE_MAX:-5}
 TICKS=$(getconf CLK_TCK 2>/dev/null || echo 100)
-declare -A TERMED NOTED
+declare -A TERMED REAPSTAGE
 
 log() {
   if [ -f "$LOG" ] && [ "$(wc -c <"$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then
@@ -47,9 +46,34 @@ protected_parent() {
   [ "$1" = 1 ] && return 0
   read_stat "$1" || return 0
   case $S_COMM in
-    init|launcherd|session_manager|shill|systemd|debugd) return 0 ;;
+    init|launcherd|session_manager|shill|systemd) return 0 ;;
   esac
   return 1
+}
+
+reap() {
+  local id=$1
+  local rec
+  rec=${REAPSTAGE[$id]:-}
+  if [ -z "$rec" ]; then
+    log "$2 zombies: SIGCHLD -> parent $id (reap nudge)"
+    kill -CHLD "$id" 2>/dev/null
+    REAPSTAGE[$id]="1 $SECONDS"
+  else
+    local st ts
+    st=${rec%% *}
+    ts=${rec##* }
+    [ $((SECONDS - ts)) -ge "$GRACE" ] || return 0
+    if [ "$st" = 1 ]; then
+      log "$2 zombies: not reaping, SIGTERM -> parent $id (init restarts it)"
+      kill -TERM "$id" 2>/dev/null
+      REAPSTAGE[$id]="2 $SECONDS"
+    else
+      log "$2 zombies: still there, SIGKILL -> parent $id"
+      kill -KILL "$id" 2>/dev/null
+      unset "REAPSTAGE[$id]"
+    fi
+  fi
 }
 
 escalate() {
@@ -66,22 +90,18 @@ escalate() {
 }
 
 scan() {
-  local d pid k now age
+  local d pid k now age p
+  local -A ZCOUNT
   now=$(</proc/uptime); now=${now%% *}; now=${now%.*}
   for d in /proc/[0-9]*; do
     pid=${d#/proc/}
     read_stat "$pid" || continue
-    [ "$S_COMM" = "$TARGET" ] || continue
     if [ "$S_STATE" = Z ]; then
-      if protected_parent "$S_PPID"; then
-        if [ -z "${NOTED[$pid]:-}" ]; then
-          log "zombie $pid: parent $S_PPID is protected, not touching"
-          NOTED[$pid]=1
-        fi
-      else
-        escalate "$S_PPID" "zombie $pid"
-      fi
-    elif [ "$CPU_SECONDS" -gt 0 ]; then
+      case $S_COMM in debug|debugd) ZCOUNT[$S_PPID]=$(( ${ZCOUNT[$S_PPID]:-0} + 1 ));; esac
+      continue
+    fi
+    [ "$S_COMM" = "$TARGET" ] || continue
+    if [ "$CPU_SECONDS" -gt 0 ]; then
       cpu=$(( (S_UTIME + S_STIME) / TICKS ))
       if [ "$cpu" -ge "$CPU_SECONDS" ]; then
         escalate "$pid" "runaway $TARGET (state $S_STATE, cpu ${cpu}s)"
@@ -92,8 +112,19 @@ scan() {
       [ "$age" -ge "$STALE_MIN_TIME" ] && escalate "$pid" "stale $TARGET (${age}m old)"
     fi
   done
+  if [ "$ZOMBIE_MAX" -gt 0 ]; then
+    for p in "${!ZCOUNT[@]}"; do
+      [ "${ZCOUNT[$p]}" -ge "$ZOMBIE_MAX" ] || continue
+      protected_parent "$p" && continue
+      reap "$p" "${ZCOUNT[$p]}"
+    done
+  fi
   for k in "${!TERMED[@]}"; do [ -d /proc/$k ] || unset "TERMED[$k]"; done
-  for k in "${!NOTED[@]}";  do [ -d /proc/$k ] || unset "NOTED[$k]";  done
+  for k in "${!REAPSTAGE[@]}"; do
+    if [ ! -d /proc/$k ] || [ -z "${ZCOUNT[$k]:-}" ] || [ "${ZCOUNT[$k]}" -lt "$ZOMBIE_MAX" ]; then
+      unset "REAPSTAGE[$k]"
+    fi
+  done
 }
 
 acquire() {
@@ -130,6 +161,7 @@ case ${1:-run} in
       kill "$holder" && echo "${RED}debugd_cleanup stopped (pid $holder)"
     else
       rm -rf "$LOCKDIR" 2>/dev/null
+      echo "${RED}debugd_cleanup not running ${RESET}"
     fi
     ;;
   status)
