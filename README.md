@@ -349,6 +349,8 @@ More QEMU documentation: <br>
 ### *Known Issues - Some of these issues might not be easily fixed:*
 
 - Chard Arch cannot run multiple `chard root` shells simultaneously (use xfce4's terminal app)
+- ARM64 GPU Acceleration is still rather buggy.
+- Meteor Lake will see high GPU usage when viewing Steam library. Change Steam tabs after launching game to fix.
 
 <br>
 
