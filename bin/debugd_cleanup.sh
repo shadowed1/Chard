@@ -134,10 +134,6 @@ acquire() {
   fi
   local holder
   holder=$(cat "$LOCKDIR/pid" 2>/dev/null)
-  if [ -n "$holder" ] && [ -d "/proc/$holder" ]; then
-    echo "${YELLOW}debugd_cleanup already running (pid $holder)${RESET}" >&2
-    return 1
-  fi
   rm -rf "$LOCKDIR"
   mkdir "$LOCKDIR" 2>/dev/null || { echo "lock busy" >&2; return 1; }
   echo $$ >"$LOCKDIR/pid"
