@@ -8,47 +8,20 @@ CHARD_USER=""
 
 ## <<< CHARD_ENV <<<
 
-chard_path() {
-    local var="$1" root="${CHARD_ROOT%/}" sub d out="" append=1
-    local sys="/usr/local/bin|/usr/local/lib|/usr/local/lib64|/usr/bin|/usr/lib|/usr/lib64|/bin|/lib|/lib64"
-    local -a parts
-    shift
-
-    [ -n "$root" ] || return 0
-
-    IFS=: read -ra parts <<< "${!var-}"
-    for d in "${parts[@]}"; do
-        [ -n "$d" ] || continue
-        if [[ "|$sys|" != *"|${d%/}|"* ]]; then
-            for sub; do
-                [ "${d%/}" = "$root/$sub" ] && continue 2
-            done
-        fi
-        out="${out:+$out:}$d"
-    done
-
-    case "$root/" in
-        /usr/local/bin/*) append=0 ;;
+for d in usr/bin bin usr/local/bin; do
+    case ":$PATH:" in
+        *":$CHARD_ROOT/$d:"*) ;;
+        *) PATH="${PATH:+$PATH:}$CHARD_ROOT/$d" ;;
     esac
+done
 
-    if [ "$append" -eq 1 ]; then
-        if [ "$var" = LD_LIBRARY_PATH ]; then
-            for d in /lib64 /usr/lib64 /lib /usr/lib; do
-                [[ ":$out:" == *":$d:"* ]] || out="${out:+$out:}$d"
-            done
-        fi
+for d in usr/lib lib; do
+    case ":${LD_LIBRARY_PATH:-}:" in
+        *":$CHARD_ROOT/$d:"*) ;;
+        *) LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$CHARD_ROOT/$d" ;;
+    esac
+done
 
-        for sub; do
-            [[ "|$sys|" == *"|$root/$sub|"* ]] && continue
-            out="${out:+$out:}$root/$sub"
-        done
-    fi
-
-    printf -v "$var" '%s' "$out"
-}
-chard_path PATH usr/bin bin
-chard_path LD_LIBRARY_PATH usr/lib lib
-unset -f chard_path
 export PATH LD_LIBRARY_PATH
 
 if [ -f "/home/chronos/user/.bashrc" ]; then
@@ -81,7 +54,6 @@ chard() {
     esac
 }
 
-#alias cg='chard game'
 alias cs='chard safe'
 alias cr='chard root'
 alias chariot='chard chariot'
