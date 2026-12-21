@@ -38,12 +38,6 @@ CHARD_KEEP=()
 CHARD_DENY=" chrome chrome_crashpad_handler chrome-sandbox arc_manager arc_keymintd arcvm crostini cicerone cras cros-disks cupsd "
 CHARD_CHILDREN=" "
 CHARD_STOPPED=0
-
-# shell --isolated
-if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
-     export HOME="${HOME:-/home/chronos/user}"
-	 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
-fi
 	
 chard_is_chain() {
     local cmd="$1"
