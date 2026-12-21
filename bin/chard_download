@@ -142,6 +142,6 @@ else
 		fi
 	echo "${RESET}"
     echo "${BLUE}${BOLD}sudo -u $RUN_USER bash ~/Chard_Installer ${RESET}"
-    sleep 3
+    sleep 1
     sudo -u "$RUN_USER" bash ~/Chard_Installer
 fi
