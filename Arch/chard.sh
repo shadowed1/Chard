@@ -328,10 +328,8 @@ trap 'chard_kill_session' INT TERM HUP
 CHARD_RC="/.chardrc"
 
 if [ -f "$CHARD_RC" ]; then
-    source "$CHARD_RC"
-else
     echo "${RED}Please run Chard commands outside of Chard Root ${RESET}"
-	sleep 1
+    sleep 1
     exit 1
 fi
 
