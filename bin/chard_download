@@ -81,6 +81,8 @@ RUN_USER="${CHARD_USER:-$USER}"
 
 if find /home/chronos/user -maxdepth 1 -type d -name MyFiles >/dev/null 2>&1; then
     echo
+	export HOME="${HOME:-/home/chronos/user}"
+	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
     echo "${GREEN}${BOLD}ChromeOS install${RESET}"
     echo
     echo "${YELLOW}If using crew-sudo, please uninstall it and use Sudocrosh instead.${RESET}"
