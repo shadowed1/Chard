@@ -76,30 +76,10 @@ if [[ -f $CHARD_ROOT/usr/bin/.smrt_env.sh ]]; then
     source $CHARD_ROOT/usr/bin/.smrt_env.sh
 fi
 
+# This section below is for shell --isolated users:
 if [ -z "$HOME" ] && grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/null && [ -f /home/chronos/user/.bashrc ]; then
-	export HOME="/home/chronos/user"
+	export HOME="${HOME:-/home/chronos/user}"
 	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
-	export SHELL="/bin/sh"
-	export USER="chronos"
-	export LOGNAME="chronos"
-	export TERM="xterm-256color"
-	export EDITOR="/usr/bin/vi"
-	export PAGER=""
-	export DATA_DIR="/home/chronos"
-	export MANPATH="/usr/local/share/man:/usr/share/man"
-	export INFOPATH="/usr/share/info"
-	export GS_FONTPATH="/usr/share/fonts"
-	export CONFIG_PROTECT_MASK="/etc/gentoo-release /etc/fonts/fonts.conf /etc/terminfo /etc/ca-certificates.conf"
-	export PORTAGE_CONFIGROOT="/usr/local"
-	export DONT_CRASH_ON_ASSERT=1
-	export DBUS_FATAL_WARNINGS=0
-	export FC_FONTATIONS=1
-	export MESA_GLSL_CACHE_DISABLE=true
-	export MESA_SHADER_CACHE_DISABLE=true
-	export CHROMEOS_SESSION_LOG_DIR="/home/chronos/user/log"
-	export CHROME_LOG_FILE="/var/log/chrome/chrome"
-	LSB_RELEASE="$(cat /etc/lsb-release; echo x)"
-	export LSB_RELEASE="${LSB_RELEASE%x}"
 	export LSB_RELEASE_TIME="$(stat -c %Y /etc/lsb-release)"
 	if [ -n "$CHARD_ROOT" ] && [ -f "$CHARD_ROOT/.chard_hash" ]; then
 		export CROS_USER_ID_HASH="$(cat "$CHARD_ROOT/.chard_hash")"
