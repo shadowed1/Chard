@@ -15,6 +15,7 @@ BLUE=$'\033[34m'
 MAGENTA=$'\033[35m'
 CYAN=$'\033[36m'
 BOLD=$'\033[1m'
+DIM=$'\033[2m'
 RESET=$'\033[0m'
 
 CHARD_HOME=$(cat /.chard_home 2>/dev/null | tr -d '[:space:]')
@@ -74,7 +75,7 @@ stop_daemon() {
     local pids pid waited
     pids=$(daemon_pids)
     if [ -z "$pids" ]; then
-        note "${YELLOW}[chard_launch_daemon] no running daemon found${RESET}"
+        note "${YELLOW}${DIM}[chard_launch_daemon] no running daemon found${RESET}"
     else
         for pid in $pids; do
             #note "${CYAN}[chard_launch_daemon] stopping daemon pid $pid${RESET}"
@@ -101,7 +102,7 @@ status_daemon() {
     local pids pid
     pids=$(daemon_pids)
     if [ -z "$pids" ]; then
-        echo "${YELLOW}[chard_launch_daemon] stopped${RESET}"
+        echo "${YELLOW}${DIM}[chard_launch_daemon] stopped${RESET}"
         echo
     else
         for pid in $pids; do
@@ -300,13 +301,11 @@ if [ "$ONCE" != "1" ]; then
     if [ -f "$REGISTRY" ]; then
         echo "${GREEN}[chard_launch_daemon] registry loaded: $(wc -l < "$REGISTRY") shortcuts ${RESET}"
         echo
-        echo "${YELLOW}Press [ENTER] to continue${RESET}"
-        echo
+        echo "${YELLOW}Press ${BOLD}[ENTER]${RESET}${YELLOW} to continue${RESET}"
     else
         echo "${YELLOW}[chard_launch_daemon] no .chard_registry yet - run chard_shortcut in the ChromeOS shell ${RESET}"
         echo
-        echo "${YELLOW}Press [ENTER] to continue${RESET}"
-        echo
+        echo "${YELLOW}Press ${BOLD}[ENTER]${RESET}${YELLOW} to continue${RESET}"
     fi
     if [ -n "${ALIASES[@]}" ] 2>/dev/null; then
         echo "${GREEN}[chard_launch_daemon] loaded ${#ALIASES[@]} aliases ${RESET}"
