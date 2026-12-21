@@ -20,30 +20,42 @@ https://www.chromium.org/chromium-os/developer-library/guides/device/developer-m
 
 <br>
 
-1.)   For **ChromeOS, and most Linux Distros,** press `ctrl-alt-t`, open a crosh `shell` and copy paste:
+1.)   For **ChromeOS, and most Linux Distros,** press `ctrl-alt-t`, to open crosh. Run: `shell --isolated` then copy paste and run:
 
 <pre>bash <(curl -s "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_download?$(date +%s)")</pre>
 
-<br>
+<br> 
 
 2.)   Choose your distro: <br>
    `Option 1` is Arch   - Supports Steam, Heroic, Flatpak, and is the recommended option for most users. <br>
    `Option 2` is Gentoo - Tailored for ChromeOS development. Run binaries + toolchain in ChromeOS. <br>
   
-3.)   For ChromeOS, please use VT-2 to proceed. `CTRL-ALT-REFRESH` enters VT-2. `CTRL-ALT-BACK` returns to ChromeOS.
-- To login, type `chronos` and run these three commands on their own:
+3.)   For ChromeOS, Chard supports **two methods** to install and run Chard: <br><br>
+
+`Option 1:` **8GB of RAM or more:** <br>
+Copy paste in the same `shell --isolated tab`: <br>
 ```
-cd
-sudo mv Chard_Installer /usr/local
+sudo mv ~/Chard_Installer /usr/local
 sudo bash /usr/local/Chard_Installer
 ```
 <br>
 
-4. Follow the instruction on screen. `CTRL-ALT-BACK` returns back to ChromeOS. Sleep is recommended to be disabled while installing. <br>
+`Option 2:` **4GB of RAM or less (This method is safest when low on memory):** <br>
+`CTRL-ALT-REFRESH` _enters VT-2_. `CTRL-ALT-BACK` _returns to ChromeOS._
+- To login, type `chronos` and run these two commands on their own:
+```
+sudo mv ~/Chard_Installer /usr/local
+sudo bash /usr/local/Chard_Installer
+```
 
-5. Once install is finished in VT-2, press `CTRL-D` to log out and log back in as `chronos`. Type `cr` or `chard root` to start. <br>
+<br>
 
-6. Return back to ChromeOS shell, and `xfce4-terminal` should appear. Run apps through there, or through the app launcher if Crostini is installed. <br>
+4. Follow the instruction on screen. **Sleep is recommended to be disabled** while installing. <br>
+
+5. Once install is finished, type `exit`. Open a new `shell --isolated` tab and run: `cr` to open Chard. <br>
+
+6. `xfce4-terminal` should appear. Run apps through there, or through the app launcher if Crostini is installed. <br>
+- In `shell --isolated` run `chard share` for instructions on how to use Crostini to launch and pin Chard apps!
 
 Running chard directly in ChromeOS shell and having it start automatically on boot is possible using this tool:
 <br>
