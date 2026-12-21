@@ -79,7 +79,7 @@ echo
 
 RUN_USER="${CHARD_USER:-$USER}"
 
-if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
+if [ -z "$HOME" ] && grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/null && [ -f /home/chronos/user/.bashrc ]; then
 	export HOME="/home/chronos/user"
 	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
 	export SHELL="/bin/sh"
