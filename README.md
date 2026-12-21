@@ -464,3 +464,4 @@ Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced 
 - *LolWRLD* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
 - *envelopMK* - Finding how to enable PS5 controllers in Chard.
 - *[krousseau19](https://github.com/krousseau19)* - Setting up Vulkan support for Mali GPU's and testing a ton of software for ARM64.
+- *[maxhifive](https://github.com/maxhifive)* - Improving `chard_mount` syntax to support more USB devices. 
