@@ -69,73 +69,6 @@ Safely lives inside an existing ChromeOS or Linux install without prepending its
   
 <br>
 
-### Examples:
-
-<br>
-
-*Steam + Game Support:*
-<p align="center">
-  <img src="https://i.imgur.com/ILkV5tB.png" alt="logo" width="1000" />
-</p>
-
-<br>
-
-*Firefox:*
-<p align="center">
-  <img src="https://i.imgur.com/5fgNRlJ.png" alt="logo" width="1000" />
-</p>
-
-<br>
-
-*QEMU running VMs:*
-<p align="center">
-  <img src="https://i.imgur.com/FpEkYoM.png" alt="logo" width="1000" />
-</p>  
-
-<br>
-
-*Minecraft Java + Prism Launcher:*
-<p align="center">
-  <img src="https://i.imgur.com/MplsaH4.jpeg" alt="logo" width="1000" />
-</p>
-<br>
-
-
-*Brave, Codium, Thunar, VLC, xfce4:*
-<p align="center">
-  <img src="https://i.imgur.com/dkv1NIn.jpeg" alt="logo" width="1000" />
-</p>  
-
-<br>
-
-*OBS:*
-<p align="center">
-  <img src="https://i.imgur.com/1jN6fHc.png" alt="logo" width="1000" />
-</p>
-
-<br>
-
-*LibreOffice*
-<p align="center">
-  <img src="https://i.imgur.com/tuZNOsF.png" alt="logo" width="1000" />
-</p>
-
-<br>
-
-*GIMP*
-<p align="center">
-  <img src="https://i.imgur.com/Ys9HuWV.png" alt="logo" width="1000" />
-</p>
-
-<br>
-
-*Now with Icon Support!*
-<p align="left">
-  <img src="https://i.imgur.com/OOKwqZ5.png" alt="logo" width="200" />
-</p>
-
-<br>
-
 ### Features:
 
 <br>
@@ -237,32 +170,30 @@ Safely lives inside an existing ChromeOS or Linux install without prepending its
 - Clang
 - Mesa
 - Vulkan + Vulkan Tools
-- Sommelier
+- Sommelier (Chardonnay fork)
 - Wayland
 - X11
 - XFCE4
 - VLC
-- KDE Plasma
-- Brave Browser
 - Flatpak
 - xarchiver
 - Gedit
-- Codium
 - GIMP
 - LibreOffice
 - Thunar
 - GParted
-- UNetBootin
 - QEMU with VM support
-- Prism Launcher + Minecraft Java
-- OBS with Game Capture, Recording, and Streaming support
+- GPU Screen Recorder with Game Capture, Recording, and Streaming support
 - Heroic Game Launcher
 - Steam
 - Firefox
-- Sober
-- And too many to test. 
 
-### Commands (Some not listed) <br>
+Can run many games in Heroic + Steam. <br>
+For Steam, Proton 10 and 11 work great. In Heroic, use wine11. <br>
+
+*If a specific app is not running, please let me know and I can try to figure out what is wrong.* <br>
+
+### Commands (Some not listed since I need to update this further) <br>
 
 
 *In ChromeOS or Host shell:* 
@@ -278,11 +209,17 @@ Safely lives inside an existing ChromeOS or Linux install without prepending its
 - `chard chariot` or `chariot` -- Chard's companion tool for setting itself up with a checkpoint system.
 - `chardonnay` -- Launch Sommelier in ChromeOS natively (Gentoo only -- WIP).
 - `chard version` -- Check for updates.
-- `chard_mount` -- Tell chard to mount an external drive.
-- `chard_unmount` -- Tell chard to umount an external drive. 
-- `chard_mtp_mount` -- Tell chard to mount an Android device that is connected.
-- `chard_mtp_unmount` -- Tell chard to unmount the Android device. 
-- `rainbow` -- Enable a rainbow shell in ChromeOS. (Fun extra)
+- `chard_mount` -- Tell chard to mount an external drive. (automatica with `cr`)
+- `chard_unmount` -- Tell chard to umount an external drive. (automatic when exiting Chard)
+- `chard_mtp_mount` -- Tell chard to mount an Android device that is connected. (automatic with `cr`)
+- `chard_mtp_unmount` -- Tell chard to unmount the Android device. (automatic when exiting Chard)
+
+<br>
+
+*Extras I made for fun:*
+
+- `rainbow` -- Enable a rainbow shell in ChromeOS or Chard. `exit` to quit. 
+- `autoclicker 10` -- Enable ChromeOS autoclicker at 10 clicks per second (customizable, CTRL-C to exit)
 
 <br>
 
@@ -366,6 +303,73 @@ More QEMU documentation: <br>
 
 - Steam often work best with Proton 10 and 11 (as of June, 2026)
 - Sucrose users can launch Chard with `sudo chard root`. Sucrose users should uninstall Chard with VT-2.  
+<br>
+
+### Examples:
+
+<br>
+
+*Steam + Game Support:*
+<p align="center">
+  <img src="https://i.imgur.com/ILkV5tB.png" alt="logo" width="1000" />
+</p>
+
+<br>
+
+*Firefox:*
+<p align="center">
+  <img src="https://i.imgur.com/5fgNRlJ.png" alt="logo" width="1000" />
+</p>
+
+<br>
+
+*QEMU running VMs:*
+<p align="center">
+  <img src="https://i.imgur.com/FpEkYoM.png" alt="logo" width="1000" />
+</p>  
+
+<br>
+
+*Minecraft Java + Prism Launcher:*
+<p align="center">
+  <img src="https://i.imgur.com/MplsaH4.jpeg" alt="logo" width="1000" />
+</p>
+<br>
+
+
+*Brave, Codium, Thunar, VLC, xfce4:*
+<p align="center">
+  <img src="https://i.imgur.com/dkv1NIn.jpeg" alt="logo" width="1000" />
+</p>  
+
+<br>
+
+*OBS:*
+<p align="center">
+  <img src="https://i.imgur.com/1jN6fHc.png" alt="logo" width="1000" />
+</p>
+
+<br>
+
+*LibreOffice*
+<p align="center">
+  <img src="https://i.imgur.com/tuZNOsF.png" alt="logo" width="1000" />
+</p>
+
+<br>
+
+*GIMP*
+<p align="center">
+  <img src="https://i.imgur.com/Ys9HuWV.png" alt="logo" width="1000" />
+</p>
+
+<br>
+
+*Now with Icon Support!*
+<p align="left">
+  <img src="https://i.imgur.com/OOKwqZ5.png" alt="logo" width="200" />
+</p>
+
 <br>
 
 ### Changelog:
