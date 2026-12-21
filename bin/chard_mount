@@ -19,9 +19,14 @@ STATE_FILE="$CHARD_ROOT/tmp/usb_mount_state"
 MOUNT_POINT="$CHARD_ROOT/$CHARD_HOME/external"
 : > "$STATE_FILE"
 USB_DEVICES=$(lsblk -dpno NAME,TRAN | awk '$2=="usb"{print $1}')
-if ls /dev/nvme* >/dev/null 2>&1 && [ -b /dev/mmcblk0 ]; then
-    USB_DEVICES="$USB_DEVICES /dev/mmcblk0"
-fi
+# Thanks to maxhifive for this new syntax:
+for SYS in /sys/block/mmcblk*; do
+    [ -e "$SYS/device/type" ] || continue
+    TYPE=$(cat "$SYS/device/type" 2>/dev/null)
+    if [ "$TYPE" = "SD" ]; then
+        USB_DEVICES="$USB_DEVICES /dev/$(basename "$SYS")"
+    fi
+done
 
 if [ -z "$USB_DEVICES" ]; then
     echo
