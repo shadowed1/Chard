@@ -1031,7 +1031,8 @@ echo
 		;;
 		reinstall|update)
 		    CLEANUP_ENABLED=1
-			$CHARD_ROOT/bin/chard_reinstall
+			echo
+			bash <(curl -s "https://raw.githubusercontent.com/shadowed1/Chard/main/Arch/Reinstall_Chard.sh?$(date +%s)")
 		;;
 		repair)
 			CLEANUP_ENABLED=1
