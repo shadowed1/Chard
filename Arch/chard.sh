@@ -562,6 +562,7 @@ echo
         echo "  chariot      			-- Chard's companion tool for setting itself up. Resumes to last checkpoint. "
         echo "  chard version                 -- Check for updates"
         echo "${RESET}${BLUE}"
+		echo "  chard startup		        -- Start/Stop Chard and/or Crostini on boot	"
         echo "  chard help                    -- Show this help message"
         echo "${RESET}"
         echo
