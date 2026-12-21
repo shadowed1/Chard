@@ -2607,17 +2607,10 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
         sudo chmod u+s "$CHARD_ROOT/usr/local/bubblepatch/bin/bwrap" 2>/dev/null
 
         # Write our user hash to Chard for preliminary shortcut support
-		U_HASH=""
-		if [ -d /home/.shadow ]; then
-		    U_HASH=$(sudo find /home/.shadow -mindepth 1 -maxdepth 1 -type d \
-		        -regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
-		        -printf '%f\n' 2>/dev/null | head -n1)
-		fi
-		
+		U_HASH="$(sudo dbus-send --system --print-reply --dest=org.chromium.SessionManager /org/chromium/SessionManager org.chromium.SessionManagerInterface.RetrievePrimarySession | awk -F '"' '/string / {print $2}' | sed -n '2p')"
+
 		if [ -n "$U_HASH" ]; then
 		    echo "$U_HASH" | sudo tee "$CHARD_ROOT/.chard_hash" > /dev/null
-		else
-		    echo "ERROR: could not determine cryptohome hash" >&2
 		fi
         
         if [ -f "/home/chronos/user/.bashrc" ]; then
