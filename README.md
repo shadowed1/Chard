@@ -20,17 +20,17 @@ https://www.chromium.org/chromium-os/developer-library/guides/device/developer-m
 
 <br>
 
-1.)   For **ChromeOS, and most Linux Distros,** press `ctrl-alt-t`, to open crosh. Run: `shell --isolated` then copy paste and run:
+**1.)**   For **ChromeOS, and most Linux Distros,** press `ctrl-alt-t`, to open crosh. Run: `shell --isolated` then copy paste and run:
 
 <pre>bash <(curl -s "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_download?$(date +%s)")</pre>
 
 <br> 
 
-2.)   Choose your distro: <br>
+**2.)**   Choose your distro: <br>
    `Option 1` is Arch   - Supports Steam, Heroic, Flatpak, and is the recommended option for most users. <br>
    `Option 2` is Gentoo - Tailored for ChromeOS development. Run binaries + toolchain in ChromeOS. <br>
   
-3.)   For ChromeOS, Chard supports **two methods** to install and run Chard: <br><br>
+**3.)**   For ChromeOS, Chard supports **two methods** to install and run Chard: <br><br>
 
 `Option 1:` **8GB of RAM or more:** <br>
 Copy paste in the same `shell --isolated tab`: <br>
@@ -48,22 +48,23 @@ sudo mv ~/Chard_Installer /usr/local
 sudo bash /usr/local/Chard_Installer
 ```
 
-<br>
+<br><br>
 
-4. Follow the instruction on screen. **Sleep is recommended to be disabled** while installing. <br>
+**4.)**   Follow the instruction on screen. **Sleep is recommended to be disabled** while installing.
 
-5. Once install is finished, type `exit`. Open a new `shell --isolated` tab and run: `cr` to open Chard. <br>
+ <br><br>
 
-6. `xfce4-terminal` should appear. Run apps through there, or through the app launcher if Crostini is installed. <br>
-- In `shell --isolated` run `chard share` for instructions on how to use Crostini to launch and pin Chard apps!
+**5.**   Once install is finished, type `exit`. Open a new `shell --isolated` tab and run: `cr` to open Chard.
 
-Running chard directly in ChromeOS shell and having it start automatically on boot is possible using this tool:
-<br>
+ <br><br>
 
-*Enabling sudo in ChromeOS shell natively using minijail LD_PRELOAD:* 
-<br>
-`https://github.com/shadowed1/sudoCrosh` <br>
+**6.)**   `xfce4-terminal` should appear. Run apps through there, or through the app launcher if Crostini is installed.
+- In `shell --isolated` or `shell` run `chard share` for instructions on how to use Crostini to launch and pin Chard apps!
+*It is possible to launch apps without Crostini, but this method is still in development*
 
+<br><br>
+
+**7.)** To have Chard and/or Crostini boot up automatically, run `chard startup` in `shell --isolated` <br><br>
 ## About Chard (*Chrome-Arch Development*):
 
 ### Chard is a chroot (change root) that is Arch or Gentoo Linux.
@@ -304,17 +305,14 @@ More QEMU documentation: <br>
 <br>
 
 - Entering Chard Root with Sommelier support will generate some harmless errors.
-- Xbox Series X controller not working with bluetooth. 
+- Xbox Series X controller not working with bluetooth.
 
 <br>
 
 - Exiting Chard closes all running apps inside Chard, so please save your work before exiting!
 - LXC and VM support is not fully implemented.
+- Apps requiring systemd services are not fully supported. See Tailscale in Documentation section for example. 
 
-<br>
-
-- Steam often work best with Proton 10 and 11 (as of June, 2026)
-- Sucrose users can launch Chard with `sudo chard root`. Sucrose users should uninstall Chard with VT-2.  
 <br>
 
 ### Examples:
@@ -442,27 +440,27 @@ Improved wrappers and added VA-API support. Added Flatpak app icon and launch su
 - 0.51: `ARM64 Virtio GPU Acceleration enabled! Thanks to days for fixing this and showing how it is done! Thanks to krousseau19 and Days for enabling Vulkan GPU acceleration for ARM64! Thanks krousseau19 for making the Vulkan installer.  Adding $CROSD variable (ChromeOS Downloads path for convenience).
 Added Meteor Lake support! Added generic controller support thanks to LolWRLD. Added rudimentary high refresh rate support.
 Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced Chard cleanup on exit to ensure all Chard apps close. Added support to copy files from ChromeOS to Chard via GUI apps. Enhanced chard_scale to update in real-time. Updated charon to now support Crostini for tridirectional communication. Removed chard_run logic in Chard Arch. Improved help commands with Chard Arch.` <br><br>
-- 0.52 (in progress - already added): `Enhanced chariot and reinstall mount logic. Thanks to NA1LYk for the suggestion. Added AppImage LD_LIBRARY_PATH logic using magic byte detection. Thanks to i-am-days for this idea. Fixed Chard icons not working with non-baguette Termina. Thanks to Saragon for testing. Added icon support for Steam + games. Lowered CPU usage for chard_bridge_daemon and chard_hidraw. Added diagnostic arguments for chard_shortcut and chard_bridge_daemon. Significantly improved Intel Xe GPU performance. Added daemon debugd_cleanup daemon for shell --isolated and env variables. Fixed update command typo. Added additional Chard arguments.` <br><br>
+- 0.52 (in progress - already added): `Enhanced chariot and reinstall mount logic. Thanks to NA1LYk for the suggestion. Added AppImage LD_LIBRARY_PATH logic using magic byte detection. Thanks to i-am-days for this idea. Fixed Chard icons not working with non-baguette Termina. Thanks to Saragon for testing. Added icon support for Steam + games. Lowered CPU usage for chard_bridge_daemon and chard_hidraw. Added diagnostic arguments for chard_shortcut and chard_bridge_daemon. Significantly improved Intel Xe GPU performance. Added daemon debugd_cleanup daemon for shell --isolated and env variables.` <br><br>
 ### Acknowledgements - This project would not exist without the help and support from the ChromeOS community.
 
 - *Google* - Ending official Steam support gave me motivation to learn to run Linux apps inside ChromeOS.
 - *Terry Stormchaser* - Spending time testing Borealis alternatives, testing Chard + reporting bugs, and providing ideas.
-- *[DennyL](https://github.com/DennisLfromGA)* - Testing Chard, reporting bugs, and making suggestions.
-- *[Saragon](https://github.com/Saragon4005)* - Providing documentation and suggestions.
+- *DennyL* - Testing Chard, reporting bugs, and making suggestions.
+- *Saragon* - Providing documentation and suggestions.
 - *Zhil* - Sending documentation for XFCE4 theme ideas.
-- *[Sebanc](https://github.com/sebanc)* - Helping me move from Gentoo to Arch and enabling audio for Arch.
+- *Sebanc* - Helping me move from Gentoo to Arch and enabling audio for Arch.
 - *[days](https://github.com/iamda-y)* - Helping fix audio issues with Wine, chard_garcon, enabled mouse capture/lock, isolating Steam Remote Play issues, GPU Screen Recorder, helping implement     Vulkan for ARM64, implemented procedure for ARM64 virtio support, reporting bugs, creating proot syntax that I struggle with, and much much more. 
-- *[WeirdTreeThing](https://github.com/WeirdTreeThing)* - Help with further supporting pipewire support with their vast audio knowledge. Great ideas for ARM64 GPU acceleration.
-- *[C0d1ngR4bb1t](https://github.com/C0d1ngR4bb1t)* - Created and tested syntax for external USB support.
+- *WeirdTreeThing* - Help with further supporting pipewire support with their vast audio knowledge. Great ideas for ARM64 GPU acceleration.
+- *C0d1ngR4bb1t* - Created and tested syntax for external USB support.
 - *gd_minecraft_programmer* - Created and tested syntax to support ChromeOS 103 and older.
 - *nobody067481* - Found bugs with installer and tested a lot of emulators.
 - *DarkDonkey* - Testing QEMU and working on improving performance.
-- *[Quince](https://github.com/QuinceTart10)* - Recommending GUI apps that work with Chard.
+- *Quince* - Recommending GUI apps that work with Chard.
 - *VALID* - Reporting Flatpak bugs, discord issues, heroic bug, and more. 
 - *Rein* - Reporting Bubblewrap breaking everything.
-- *[nightshaded](https://github.com/nightshadecf)* - Testing on AMD Ryzen 7000 and Intel Meteor Lake, reporting numerous bugs.
-- *[yesidodo73](https://github.com/yesidodo73)* - Multiple Gentoo fixes.
+- *nightshaded* - Testing on AMD Ryzen 7000 and Intel Meteor Lake, reporting numerous bugs.
+- *yesidodo73* - Multiple Gentoo fixes.
 - *NotRx* - Bug reports for Arch.
-- *[LolWRLD](https://github.com/LolWRLDD)* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
-- *[envelopMK](https://github.com/envelopeMK)* - Finding how to enable PS5 controllers in Chard.
+- *LolWRLD* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
+- *envelopMK* - Finding how to enable PS5 controllers in Chard.
 - *[krousseau19](https://github.com/krousseau19)* - Setting up Vulkan support for Mali GPU's and testing a ton of software for ARM64.
