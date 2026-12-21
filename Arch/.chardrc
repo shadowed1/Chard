@@ -77,6 +77,9 @@ chard() {
         reinstall)
             bash <(curl -s "https://raw.githubusercontent.com/shadowed1/Chard/main/Arch/Reinstall_Chard.sh?$(date +%s)")
             ;;
+		startup)
+			"$CHARD_ROOT/bin/chard_startup"
+			;;
         *)
             "$CHARD_ROOT/bin/chard" "$@"
             ;;
