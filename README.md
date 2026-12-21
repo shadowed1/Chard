@@ -450,9 +450,9 @@ Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced 
 - *[DennyL](https://github.com/DennisLfromGA)* - Testing Chard, reporting bugs, and making suggestions.
 - *[Saragon](https://github.com/Saragon4005)* - Providing documentation and suggestions.
 - *Zhil* - Sending documentation for XFCE4 theme ideas.
-- *Sebanc* - Helping me move from Gentoo to Arch and enabling audio for Arch.
+- *[Sebanc](https://github.com/sebanc)* - Helping me move from Gentoo to Arch and enabling audio for Arch.
 - *[days](https://github.com/iamda-y)* - Helping fix audio issues with Wine, chard_garcon, enabled mouse capture/lock, isolating Steam Remote Play issues, GPU Screen Recorder, helping implement     Vulkan for ARM64, implemented procedure for ARM64 virtio support, reporting bugs, creating proot syntax that I struggle with, and much much more. 
-- *WeirdTreeThing* - Help with further supporting pipewire support with their vast audio knowledge. Great ideas for ARM64 GPU acceleration.
+- *[WeirdTreeThing](https://github.com/WeirdTreeThing)* - Help with further supporting pipewire support with their vast audio knowledge. Great ideas for ARM64 GPU acceleration.
 - *[C0d1ngR4bb1t](https://github.com/C0d1ngR4bb1t)* - Created and tested syntax for external USB support.
 - *gd_minecraft_programmer* - Created and tested syntax to support ChromeOS 103 and older.
 - *nobody067481* - Found bugs with installer and tested a lot of emulators.
