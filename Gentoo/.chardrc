@@ -7,27 +7,19 @@ CHARD_HOME=""
 CHARD_USER=""
 # <<< END_CHARD_ROOT_MARKER >>>
 
-#unset LD_PRELOAD
+for d in usr/bin bin usr/local/bin; do
+    case ":$PATH:" in
+        *":$CHARD_ROOT/$d:"*) ;;
+        *) PATH="${PATH:+$PATH:}$CHARD_ROOT/$d" ;;
+    esac
+done
 
-case ":$PATH:" in
-    *":$CHARD_ROOT/usr/bin:"*) ;;
-    *) PATH="$PATH:$CHARD_ROOT/usr/bin" ;;
-esac
-
-case ":$PATH:" in
-    *":$CHARD_ROOT/bin:"*) ;;
-    *) PATH="$PATH:$CHARD_ROOT/bin" ;;
-esac
-
-case ":${LD_LIBRARY_PATH:-}:" in
-    *":$CHARD_ROOT/usr/lib:"*) ;;
-    *) LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:$CHARD_ROOT/usr/lib" ;;
-esac
-
-case ":${LD_LIBRARY_PATH:-}:" in
-    *":$CHARD_ROOT/lib:"*) ;;
-    *) LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:$CHARD_ROOT/lib" ;;
-esac
+for d in usr/lib lib; do
+    case ":${LD_LIBRARY_PATH:-}:" in
+        *":$CHARD_ROOT/$d:"*) ;;
+        *) LD_LIBRARY_PATH="${LD_LIBRARY_PATH:+$LD_LIBRARY_PATH:}$CHARD_ROOT/$d" ;;
+    esac
+done
 
 export PATH LD_LIBRARY_PATH
 
