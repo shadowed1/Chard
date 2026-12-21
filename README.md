@@ -447,22 +447,22 @@ Fixed GPU Screen recorder (again). Added Flatpak autocomplete support. Enhanced 
 
 - *Google* - Ending official Steam support gave me motivation to learn to run Linux apps inside ChromeOS.
 - *Terry Stormchaser* - Spending time testing Borealis alternatives, testing Chard + reporting bugs, and providing ideas.
-- *DennyL* - Testing Chard, reporting bugs, and making suggestions.
-- *Saragon* - Providing documentation and suggestions.
+- *[DennyL](https://github.com/DennisLfromGA)* - Testing Chard, reporting bugs, and making suggestions.
+- *[Saragon](https://github.com/Saragon4005)* - Providing documentation and suggestions.
 - *Zhil* - Sending documentation for XFCE4 theme ideas.
 - *Sebanc* - Helping me move from Gentoo to Arch and enabling audio for Arch.
 - *[days](https://github.com/iamda-y)* - Helping fix audio issues with Wine, chard_garcon, enabled mouse capture/lock, isolating Steam Remote Play issues, GPU Screen Recorder, helping implement     Vulkan for ARM64, implemented procedure for ARM64 virtio support, reporting bugs, creating proot syntax that I struggle with, and much much more. 
 - *WeirdTreeThing* - Help with further supporting pipewire support with their vast audio knowledge. Great ideas for ARM64 GPU acceleration.
-- *C0d1ngR4bb1t* - Created and tested syntax for external USB support.
+- *[C0d1ngR4bb1t](https://github.com/C0d1ngR4bb1t)* - Created and tested syntax for external USB support.
 - *gd_minecraft_programmer* - Created and tested syntax to support ChromeOS 103 and older.
 - *nobody067481* - Found bugs with installer and tested a lot of emulators.
 - *DarkDonkey* - Testing QEMU and working on improving performance.
-- *Quince* - Recommending GUI apps that work with Chard.
+- *[Quince](https://github.com/QuinceTart10)* - Recommending GUI apps that work with Chard.
 - *VALID* - Reporting Flatpak bugs, discord issues, heroic bug, and more. 
 - *Rein* - Reporting Bubblewrap breaking everything.
-- *nightshaded* - Testing on AMD Ryzen 7000 and Intel Meteor Lake, reporting numerous bugs.
-- *yesidodo73* - Multiple Gentoo fixes.
+- *[nightshaded](https://github.com/nightshadecf)* - Testing on AMD Ryzen 7000 and Intel Meteor Lake, reporting numerous bugs.
+- *[yesidodo73](https://github.com/yesidodo73)* - Multiple Gentoo fixes.
 - *NotRx* - Bug reports for Arch.
-- *LolWRLD* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
-- *envelopMK* - Finding how to enable PS5 controllers in Chard.
+- *[LolWRLD](https://github.com/LolWRLDD)* - Fixing crackling audio and audio issues when streaming/recording and reporting chardwire bug. Found syntax for enabling generic controllers. 
+- *[envelopMK](https://github.com/envelopeMK)* - Finding how to enable PS5 controllers in Chard.
 - *[krousseau19](https://github.com/krousseau19)* - Setting up Vulkan support for Mali GPU's and testing a ton of software for ARM64.
