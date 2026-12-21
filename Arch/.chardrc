@@ -96,6 +96,7 @@ alias chard_mount='$CHARD_ROOT/bin/chard_mount'
 alias chard_unmount='$CHARD_ROOT/bin/chard_unmount'
 CR="$CHARD_ROOT"
 
+# This section below is for shell --isolated users:
 if [ -z "$HOME" ] && grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/null && [ -f /home/chronos/user/.bashrc ]; then
 	export HOME="/home/chronos/user"
 	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
