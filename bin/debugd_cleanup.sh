@@ -154,9 +154,10 @@ case ${1:-run} in
   stop)
     holder=$(cat "$LOCKDIR/pid" 2>/dev/null)
     if [ -n "$holder" ] && [ -d "/proc/$holder" ]; then
-      kill "$holder" && echo "${RED}debugd_cleanup stopped (pid $holder)"
+      kill "$holder"
     else
       rm -rf "$LOCKDIR" 2>/dev/null
+      echo "${RED}debugd_cleanup not running ${RESET}"
     fi
     ;;
   status)
