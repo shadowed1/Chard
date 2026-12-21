@@ -127,7 +127,6 @@ if [ -z "$HOME" ] && grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/
 			-regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
 			-printf '%f\n' 2>/dev/null | head -n1)"
 	fi
-	
 	sudo "$CHARD_ROOT/bin/debugd_cleanup" start >/dev/null 2>&1 &
 fi
 
