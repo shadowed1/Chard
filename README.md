@@ -155,7 +155,7 @@ Safely lives inside an existing ChromeOS or Linux install without prepending its
 <br>
 
 - *Requires Developer Mode if on ChromeOS.* <br>
-- *Untested with Brunch Toolchain, Chromebrew, and dev_install; but Chard is independent of these tools.*
+- *Untested with Brunch Toolchain and Chromebrew; but Chard is independent of these tools.*
 
 <br>
 
