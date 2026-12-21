@@ -8,6 +8,8 @@ CHARD_USER=""
 
 ## <<< CHARD_ENV <<<
 
+# Rewrote this section to add dev_install compatibility
+
 chard_path() {
     local var="$1" root="${CHARD_ROOT%/}" sub d out="" append=1
     local sys="/usr/local/bin|/usr/local/lib|/usr/local/lib64|/usr/bin|/usr/lib|/usr/lib64|/bin|/lib|/lib64"
@@ -81,7 +83,6 @@ chard() {
     esac
 }
 
-#alias cg='chard game'
 alias cs='chard safe'
 alias cr='chard root'
 alias chariot='chard chariot'
