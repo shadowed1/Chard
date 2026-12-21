@@ -96,9 +96,39 @@ alias chard_unmount='$CHARD_ROOT/bin/chard_unmount'
 CR="$CHARD_ROOT"
 
 if [ -f "/home/chronos/user/.bashrc" ] && [ -z "$HOME" ]; then
-	export HOME="${HOME:-/home/chronos/user}"
+	export HOME="/home/chronos/user"
 	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
-	sudo $CHARD_ROOT/bin/debugd_cleanup start & 2>/dev/null
+	export SHELL="/bin/sh"
+	export USER="chronos"
+	export LOGNAME="chronos"
+	export TERM="xterm-256color"
+	export EDITOR="/usr/bin/vi"
+	export PAGER=""
+	export DATA_DIR="/home/chronos"
+	export MANPATH="/usr/local/share/man:/usr/share/man"
+	export INFOPATH="/usr/share/info"
+	export GS_FONTPATH="/usr/share/fonts"
+	export CONFIG_PROTECT_MASK="/etc/gentoo-release /etc/fonts/fonts.conf /etc/terminfo /etc/ca-certificates.conf"
+	export PORTAGE_CONFIGROOT="/usr/local"
+	export DONT_CRASH_ON_ASSERT=1
+	export DBUS_FATAL_WARNINGS=0
+	export FC_FONTATIONS=1
+	export MESA_GLSL_CACHE_DISABLE=true
+	export MESA_SHADER_CACHE_DISABLE=true
+	export CHROMEOS_SESSION_LOG_DIR="/home/chronos/user/log"
+	export CHROME_LOG_FILE="/var/log/chrome/chrome"
+	LSB_RELEASE="$(cat /etc/lsb-release; echo x)"
+	export LSB_RELEASE="${LSB_RELEASE%x}"
+	export LSB_RELEASE_TIME="$(stat -c %Y /etc/lsb-release)"
+	if [ -n "$CHARD_ROOT" ] && [ -f "$CHARD_ROOT/.chard_hash" ]; then
+		export CROS_USER_ID_HASH="$(cat "$CHARD_ROOT/.chard_hash")"
+	elif [ -d /home/.shadow ]; then
+		export CROS_USER_ID_HASH="$(sudo find /home/.shadow -mindepth 1 -maxdepth 1 -type d \
+			-regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
+			-printf '%f\n' 2>/dev/null | head -n1)"
+	fi
+	
+	sudo "$CHARD_ROOT/bin/debugd_cleanup" start >/dev/null 2>&1 &
 fi
 
 # <<< END CHARD_ENV <<<
