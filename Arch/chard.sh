@@ -325,11 +325,12 @@ cleanup_chroot() {
 trap cleanup_chroot EXIT
 trap 'chard_kill_session' INT TERM HUP
 
-CHARD_RC="/.chardrc"
+CHARD_RC="$CHARD_ROOT/.chardrc"
 
 if [ -f "$CHARD_RC" ]; then
-    echo "${RED}Please run Chard commands outside of Chard Root ${RESET}"
-    sleep 1
+    source "$CHARD_RC"
+else
+    echo "Please run Chard commands outside of Chard Root"
     exit 1
 fi
 
