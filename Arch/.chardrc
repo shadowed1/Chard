@@ -104,13 +104,7 @@ if [ -z "$HOME" ] && grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/
 	export HOME="${HOME:-/home/chronos/user}"
 	export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/chrome}"
 	export LSB_RELEASE_TIME="$(stat -c %Y /etc/lsb-release)"
-	if [ -n "$CHARD_ROOT" ] && [ -f "$CHARD_ROOT/.chard_hash" ]; then
-		export CROS_USER_ID_HASH="$(cat "$CHARD_ROOT/.chard_hash")"
-	elif [ -d /home/.shadow ]; then
-		export CROS_USER_ID_HASH="$(sudo find /home/.shadow -mindepth 1 -maxdepth 1 -type d \
-			-regextype posix-extended -regex '.*/[0-9a-f]{40}$' \
-			-printf '%f\n' 2>/dev/null | head -n1)"
-	fi
+	export CROS_USER_ID_HASH="$(sudo dbus-send --system --print-reply --dest=org.chromium.SessionManager /org/chromium/SessionManager org.chromium.SessionManagerInterface.RetrievePrimarySession | awk -F '"' '/string / {print $2}' | sed -n '2p')"
 	sudo "$CHARD_ROOT/bin/debugd_cleanup" start >/dev/null 2>&1 &
 fi
 
