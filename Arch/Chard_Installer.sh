@@ -2640,7 +2640,7 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 		        sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
 		        sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
 		        sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
-		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server &
+		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server >/dev/null 2>&1 &
 		        sleep 1
 		        sudo chmod 666 /run/chrome/virgl_test_server
 		        sudo ss -xlnp | grep virgl

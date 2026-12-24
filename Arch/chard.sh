@@ -307,7 +307,7 @@ cleanup_chroot() {
     sleep 0.05
 	 if [[ "$CHARD_STOPPED" -eq 0 ]]; then
         CHARD_STOPPED=1
-        sudo stop chard & 2>/dev/null
+        sudo stop chard >/dev/null 2>&1 &
     fi
     sudo setfacl -Rb /run/chrome 2>/dev/null
 	echo "${BLUE}Disabling Game Mode ${DIM}"
@@ -603,8 +603,8 @@ echo
 		sudo -v 2>/dev/null
 		sudo chown 1000:1000 "$CHARD_ROOT/$CHARD_HOME/.local/share/recently-used.xbel" 2>/dev/null
         $CHARD_ROOT/bin/chard_volume > /dev/null 2>&1 &
-		$CHARD_ROOT/bin/chard_shortcut_daemon start 2>/dev/null &
-		$CHARD_ROOT/bin/chard_timezone_daemon 2>/dev/null &
+		$CHARD_ROOT/bin/chard_shortcut_daemon start >/dev/null 2>&1 &
+		$CHARD_ROOT/bin/chard_timezone_daemon >/dev/null 2>&1 &
         sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
         sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
 		
@@ -669,7 +669,7 @@ echo
 		        sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
 		        sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
 		        sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
-		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server &
+		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server >/dev/null 2>&1 &
 		        sleep 1
 		        sudo chmod 666 /run/chrome/virgl_test_server
 		        sudo ss -xlnp | grep virgl

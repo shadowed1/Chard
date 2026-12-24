@@ -156,7 +156,7 @@ done &
 while true; do
     if ! pactl info >/dev/null 2>&1; then
         echo "${MAGENTA}$EPOCHSECONDS: PulseAudio killed by ChromeOS -- Chard is restarting Pulseaudio!${RESET}" >&2
-        pulseaudio 2>/dev/null &
+        pulseaudio >/dev/null 2>&1 &
     fi
     sleep "$INTERVAL"
 done

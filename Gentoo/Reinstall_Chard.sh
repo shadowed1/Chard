@@ -1141,8 +1141,8 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 		sudo -v 2>/dev/null
 		echo "$XDG_RUNTIME_DIR" | sudo tee "$CHARD_ROOT/.xdg_runtime_dir" >/dev/null
         chard_volume > /dev/null 2>&1 &
-		chard_shortcut_daemon start 2>/dev/null &
-		chard_timezone_daemon &
+		chard_shortcut_daemon start >/dev/null 2>&1 &
+		chard_timezone_daemon >/dev/null 2>&1 &
         sudo rm -f /run/chrome/pipewire-0.lock /run/chrome/pipewire-0-manager.lock 2>/dev/null
         sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
 		sudo mount --bind "$CHARD_ROOT" "$CHARD_ROOT"
@@ -1208,7 +1208,7 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 		        sudo pkill -9 -f '[v]irgl_test_server' 2>/dev/null
 		        sudo $CHARD_ROOT/usr/bin/killall -9 virgl_test_server 2>/dev/null
 		        sudo rm -f /run/chrome/virgl_test_server 2>/dev/null
-		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server &
+		        sudo nsenter -t 1 -m -- env -u LD_LIBRARY_PATH virgl_test_server --use-gles --use-egl-surfaceless --venus --multi-clients --socket-path=/run/chrome/virgl_test_server >/dev/null 2>&1 &
 		        sleep 1
 		        sudo chmod 666 /run/chrome/virgl_test_server
 		        sudo ss -xlnp | grep virgl
@@ -1270,7 +1270,7 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 		                sudo setfacl -Rm u:1000:rwx /root 2>/dev/null
 		                [ -f \"\$HOME/.bashrc\" ] && source \"\$HOME/.bashrc\" 2>/dev/null
 		                [ -f \"\$HOME/.smrt_env.sh\" ] && source \"\$HOME/.smrt_env.sh\"
-		                QT_QPA_PLATFORM=wayland thunar --daemon 2>/dev/null &
+		                QT_QPA_PLATFORM=wayland thunar --daemon >/dev/null 2>&1 &
 		                cd ~/
 						sudo /bin/chard_sommelier_patch 2>/dev/null
 						sudo /bin/chard_wrappers 2>/dev/null
