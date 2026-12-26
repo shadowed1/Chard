@@ -90,25 +90,25 @@ fi
     fi
     cd "$CHARD_HOME"
     xhost +SI:localuser:$CHARD_USER
-    powercontrol-gui 2>/dev/null &
+    powercontrol-gui >/dev/null 2>&1 &
     sleep 0.1
-    sudo -E chard_scale daemon 2>/dev/null &
+    sudo -E chard_scale daemon >/dev/null 2>&1 &
     sleep 0.1
-    pipewire 2>/dev/null &
+    pipewire >/dev/null 2>&1 &
     sleep 0.1
-    pulseaudio 2>/dev/null &
+    pulseaudio >/dev/null 2>&1 &
     sleep 0.1
-    chardwire 2>/dev/null &
+    chardwire >/dev/null 2>&1 &
     sleep 0.1
-    xfce4-terminal 2>/dev/null &
+    xfce4-terminal >/dev/null 2>&1 &
     sleep 0.1
-    chard_launch_daemon 2>/dev/null &
+    chard_launch_daemon >/dev/null 2>&1 &
     sleep 0.1
-    chard_sudo 2>/dev/null &
+    chard_sudo >/dev/null 2>&1 &
     sleep 0.1
-    chard_hidraw 2>/dev/null &
+    chard_hidraw >/dev/null 2>&1 &
     sleep 0.1
-    color_reset 2>/dev/null &
+    color_reset >/dev/null 2>&1 &
     sleep 0.1
     exec 2>&1
     exec bash

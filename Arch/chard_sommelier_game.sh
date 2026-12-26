@@ -34,19 +34,19 @@ SOMMELIER_CMD=(
     export DISPLAY=$(ls /tmp/.X11-unix | sed "s/^X/:/" | head -n1)
     [ -f ~/.bashrc ] && source ~/.bashrc
     cd ~/
-    powercontrol-gui 2>/dev/null &
+    powercontrol-gui >/dev/null 2>&1 &
     sleep 0.2
-    pipewire 2>/dev/null &
+    pipewire >/dev/null 2>&1 &
     sleep 0.2
-    pulseaudio 2>/dev/null &
+    pulseaudio >/dev/null 2>&1 &
     sleep 0.2
-    chardwire 2>/dev/null &
+    chardwire >/dev/null 2>&1 &
     sleep 0.2
-    color_reset 2>/dev/null &
+    color_reset >/dev/null 2>&1 &
     sleep 0.2
-    xfce4-terminal 2>/dev/null &
+    xfce4-terminal >/dev/null 2>&1 &
     sleep 0.2
-    chard_launch_daemon 2>/dev/null &
+    chard_launch_daemon >/dev/null 2>&1 &
     sleep 0.2
     exec bash
 '
