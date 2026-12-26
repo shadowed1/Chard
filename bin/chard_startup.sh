@@ -174,7 +174,6 @@
     	echo
 		echo "${MAGENTA}╔════════════════════════════════════════════════════════════════════════════════════════════════╗${RESET}"
 
-        # VRR / Refresh Rate setup (only prompt on supported hardware)
         if [ -f "$CHROME_DEV_CONF" ]; then
             local has_vrr=0
             local has_seamless=0
