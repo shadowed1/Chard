@@ -212,8 +212,6 @@ fi
 
 echo "$XDG_RUNTIME_DIR" | sudo tee "$CHARD_ROOT/.xdg_runtime_dir" >/dev/null
 
-if ! ( grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/null && [ -f /home/chronos/user/.bashrc ] ); then
-
 download_file() {
     local url="$1"
     local output="$2"
