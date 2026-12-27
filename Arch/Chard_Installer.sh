@@ -212,6 +212,8 @@ fi
 
 echo "$XDG_RUNTIME_DIR" | sudo tee "$CHARD_ROOT/.xdg_runtime_dir" >/dev/null
 
+if ! ( grep -q '^CHROMEOS_RELEASE_BOARD=' /etc/lsb-release 2>/dev/null && [ -f /home/chronos/user/.bashrc ] ); then
+
 download_file() {
     local url="$1"
     local output="$2"
@@ -473,6 +475,7 @@ cleanup_chroot() {
     sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
     sleep 0.2
     sudo setfacl -Rb /run/chrome 2>/dev/null
+	sudo /usr/local/bin/nosleep stop >/dev/null 2>&1
     echo
 }
 
@@ -482,6 +485,13 @@ existing_term_trap=$(trap -p TERM | cut -d"'" -f2)
 trap 'cleanup_chroot; '"$existing_int_trap" INT
 trap 'cleanup_chroot; '"$existing_term_trap" TERM
 trap cleanup_chroot EXIT
+
+if [ -d "/home/chronos/user/MyFiles/Downloads" ]; then
+	sudo mkdir -p /usr/local/bin
+    sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/nosleep.sh" -o "/usr/local/bin/nosleep" 2>/dev/null
+    sudo chmod +x "/usr/local/bin/nosleep"
+	sudo /usr/local/bin/nosleep start >/dev/null 2>&1 &
+fi
 
 echo "${RESET}${YELLOW}[*] Unmounting active bind mounts...${RESET}"
 sudo umount -l "$CHARD_ROOT/run/cras"                           2>/dev/null || true
