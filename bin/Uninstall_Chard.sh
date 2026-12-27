@@ -268,6 +268,7 @@ if [[ "$ans" =~ ^[Yy]$ ]]; then
 			sudo rm -rf /home/chronos/user/MyFiles/Downloads/chard_icons 2>/dev/null
 			sudo rm -rf /home/chronos/user/MyFiles/Downloads/.chard_icons 2>/dev/null
 			sudo rm -f /usr/local/.chard_install_path 2>/dev/null
+			sudo rm -f /usr/local/bin/nosleep 2>/dev/null
         echo "${CYAN}[+] Uninstalled - Exiting in 10 seconds...${RESET}"
         sleep 8
         unset LD_PRELOAD
