@@ -137,6 +137,7 @@ cleanup_chroot() {
     sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
     sleep 0.05
     sudo setfacl -Rb /run/chrome 2>/dev/null
+	sudo /usr/local/bin/nosleep stop >/dev/null 2>&1
     echo
 }
 
@@ -399,6 +400,14 @@ download_file() {
                     vmc share termina Downloads/.chard_icons 2>/dev/null
 					echo
                 fi
+
+				if [ -d "/home/chronos/user/MyFiles/Downloads" ]; then
+					sudo mkdir -p /usr/local/bin
+				    sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/nosleep.sh" -o "/usr/local/bin/nosleep" 2>/dev/null
+				    sudo chmod +x "/usr/local/bin/nosleep"
+					sudo /usr/local/bin/nosleep start >/dev/null 2>&1 &
+				fi
+				
     chard_unmount() { 
 		sudo stop chard 2>/dev/null
         sudo umount -l "$CHARD_ROOT/etc/hosts"   2>/dev/null || true
@@ -1403,6 +1412,7 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
                 sudo rm -f /run/chrome/pulse/native /run/chrome/pulse/* 2>/dev/null
 				sudo cp $CHARD_ROOT/usr/bin/bindfs /usr/local/bin/chard_bindfs 2>/dev/null
 				sudo chmod +x /usr/local/bin/chard_bindfs 2>/dev/null
+				sudo /usr/local/bin/nosleep stop >/dev/null 2>&1
                 echo "${MAGENTA}${BOLD}[*] Quick Reinstall complete.${RESET}"
                 echo
                 
@@ -1427,3 +1437,4 @@ VERSION_FILE="$CHARD_ROOT/.chard_chrome"
 				exit 0
                 ;;
          esac
+
