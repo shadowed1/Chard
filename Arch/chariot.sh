@@ -1672,19 +1672,19 @@ run_checkpoint 148 "pavucontrol" checkpoint_148
 #}
 #run_checkpoint 150 "LibreOffice" checkpoint_150
 
-checkpoint_151() {
-    ARCH=$(uname -m)
-        if [[ "$ARCH" == "x86_64" ]]; then
-            #yay -S --noconfirm winegui
-            retry_pacman "yay -S --noconfirm faugus-launcher"
-            retry_pacman "yay -S --noconfirm lutris"
-        elif [[ "$ARCH" == "aarch64" ]]; then
-            echo "Unsupported architecture: $ARCH"
-        else
-            echo "Unsupported architecture: $ARCH"
-        fi   
-}
-run_checkpoint 151 "faugus and lutris" checkpoint_151
+#checkpoint_151() {
+#    ARCH=$(uname -m)
+#        if [[ "$ARCH" == "x86_64" ]]; then
+#            #yay -S --noconfirm winegui
+#            retry_pacman "yay -S --noconfirm faugus-launcher"
+#            retry_pacman "yay -S --noconfirm lutris"
+#        elif [[ "$ARCH" == "aarch64" ]]; then
+#            echo "Unsupported architecture: $ARCH"
+#        else
+#            echo "Unsupported architecture: $ARCH"
+#        fi   
+#}
+#run_checkpoint 151 "faugus and lutris" checkpoint_151
 
 # Day's Garcon
 checkpoint_152() {
