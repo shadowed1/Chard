@@ -421,29 +421,38 @@ retry_pacman() {
     local max_retries=10
     local retry_count=0
     local wait_time=5
-    local cmd="$@"
-    
-    while [ $retry_count -lt $max_retries ]; do
+    local cmd="$*"
+    local avail_kb
+    local avail_gb
+
+    while [ "$retry_count" -lt "$max_retries" ]; do
         echo "${MAGENTA}Attempt $((retry_count + 1)) / $max_retries: ${RESET}"
         echo
-        
+
         if eval "$cmd"; then
             echo "${GREEN}Package operation succeeded${RESET}"
             echo
             sleep 0.1
             return 0
         else
+            avail_kb=$(df -Pk "${CHARD_ROOT:-/}" 2>/dev/null | awk 'NR==2 {print $4}')
+            if [ -n "$avail_kb" ] && [ "$avail_kb" -lt 524288 ]; then
+                avail_gb=$(awk -v kb="$avail_kb" 'BEGIN {printf "%.2f", kb / 1048576}')
+                echo "${RED}Out of disk space (${avail_gb} GB free). Aborting${RESET}"
+                exit 28
+            fi
+
             retry_count=$((retry_count + 1))
-            
-            if [ $retry_count -lt $max_retries ]; then
+
+            if [ "$retry_count" -lt "$max_retries" ]; then
                 echo "${YELLOW}Attempt $retry_count failed. Waiting ${wait_time}s before retry...${RESET}"
-                sleep $wait_time
-                
+                sleep "$wait_time"
+
                 wait_time=$((wait_time * 2))
-                if [ $wait_time -gt 60 ]; then
-                    wait_time=60
+                if [ "$wait_time" -gt 10 ]; then
+                    wait_time=10
                 fi
-                
+
                 echo "${CYAN}Refreshing package database...${RESET}"
                 sudo -E pacman -Syy --noconfirm 2>/dev/null
                 sudo -E pacman -Fy --noconfirm 2>/dev/null
@@ -454,7 +463,7 @@ retry_pacman() {
             fi
         fi
     done
-    
+
     return 1
 }
 
