@@ -845,9 +845,31 @@ sudo find "$CHARD_ROOT" -mindepth 1 -xdev -depth \
 
 chard_unmount
 sleep 1
-sudo find "$CHARD_ROOT" -mindepth 1 -depth ! -path "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads*" -delete 2>/dev/null
-[ -z "$(ls -A "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null)" ] && sudo rm -rf "$CHARD_ROOT" 2>/dev/null
 
+sudo find "$CHARD_ROOT" -mindepth 1 -xdev -depth \
+  ! -path "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads*" \
+  -exec timeout 5 rm -rf {} + 2>/dev/null; true
+[ -z "$(ls -A "$CHARD_ROOT/$CHARD_HOME/user/MyFiles/Downloads" 2>/dev/null)" ] && \
+  sudo timeout 10 rm -rf "$CHARD_ROOT" 2>/dev/null; true
+sleep 2
+sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
+sleep 0.2
+sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
+sleep 0.2
+sudo umount -l "$CHARD_ROOT" 2>/dev/null || true # triple lazy unmount just in case
+sleep 0.2
+if [[ -d "/usr/local/chard" ]]; then # batch removal 
+  sudo find "/usr/local/chard" -mindepth 1 -xdev -depth -print0 2>/dev/null \
+    | xargs -0 -r -n 500 sh -c 'rm -rf "$@" 2>/dev/null || true; sleep 0.05' _
+  sudo rm -rf "/usr/local/chard" 2>/dev/null || true
+fi
+sleep 0.1
+if [[ -n "${CHARD_ROOT:-}" && "$CHARD_ROOT" != "/" ]]; then
+  sudo find "$CHARD_ROOT" -mindepth 1 -xdev -depth -print0 2>/dev/null \
+    | xargs -0 -r -n 500 sh -c 'rm -rf "$@" 2>/dev/null || true; sleep 0.05' _
+  sudo rm -rf "$CHARD_ROOT" 2>/dev/null || true
+fi
+sleep 0.1
 CHROMEOS_BASHRC="/home/chronos/user/.bashrc"
 DEFAULT_BASHRC="$HOME/.bashrc"
 TARGET_FILE=""
