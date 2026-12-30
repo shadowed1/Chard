@@ -699,10 +699,22 @@ sudo find "$CHARD_ROOT" -mindepth 1 -xdev -depth \
 sleep 2
 sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
 sleep 0.2
-sudo rm -rf /usr/local/chard 2>/dev/null
+sudo umount -l "$CHARD_ROOT" 2>/dev/null || true
 sleep 0.2
-sudo rm -rf $CHARD_ROOT 2>/dev/null
+sudo umount -l "$CHARD_ROOT" 2>/dev/null || true # triple lazy unmount just in case
 sleep 0.2
+if [[ -d "/usr/local/chard" ]]; then # batch removal 
+  sudo find "/usr/local/chard" -mindepth 1 -xdev -depth -print0 2>/dev/null \
+    | xargs -0 -r -n 500 sh -c 'rm -rf "$@" 2>/dev/null || true; sleep 0.05' _
+  sudo rm -rf "/usr/local/chard" 2>/dev/null || true
+fi
+sleep 0.1
+if [[ -n "${CHARD_ROOT:-}" && "$CHARD_ROOT" != "/" ]]; then
+  sudo find "$CHARD_ROOT" -mindepth 1 -xdev -depth -print0 2>/dev/null \
+    | xargs -0 -r -n 500 sh -c 'rm -rf "$@" 2>/dev/null || true; sleep 0.05' _
+  sudo rm -rf "$CHARD_ROOT" 2>/dev/null || true
+fi
+sleep 0.1
 sudo mkdir -p "$CHARD_ROOT/run/dbus"
 sudo mkdir -p "$CHARD_ROOT/run/udev"
 sudo mkdir -p "$CHARD_ROOT/tmp"
