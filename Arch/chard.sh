@@ -319,6 +319,7 @@ cleanup_chroot() {
 	if [[ "$CHARDQUIET" -ne 1 ]]; then
 		echo
 		echo "${GREEN}Chard safely unmounted${RESET}"
+		echo
 	fi
 }
 
