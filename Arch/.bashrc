@@ -83,6 +83,7 @@ export FCFLAGS
 export FFLAGS
 FLATPAK_BWRAP="/usr/local/bubblepatch/bin/bwrap"
 export FLATPAK_BWRAP
+export 
 
 OPT_BINS=()
 for d in "$ROOT/opt"/*/bin; do
@@ -90,7 +91,7 @@ for d in "$ROOT/opt"/*/bin; do
 done
 
 PATHS_TO_ADD=(
-    "$ROOT/usr/local/bwrap-0.11/bin"
+    #"$ROOT/usr/local/bwrap-0.11/bin"
     "$ROOT/usr/local/bubblepatch/bin"
     "$ROOT/usr/local/flatpak-1.16.3/bin"
     "$ROOT/usr/local/sbin"
@@ -321,6 +322,9 @@ fi
 
 # Fix me later
 export LIBDECOR_PLUGIN_DIR=/nonexistent
+
+# pressure-vessel
+export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
 
 alias winegui='safe_wine'
 # KSP
