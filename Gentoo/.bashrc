@@ -388,6 +388,9 @@ export _JAVA_OPTIONS="-Dsun.java2d.uiScale=$CHARD_SCALE"
 export XCURSOR_SIZE
 export XCURSOR_THEME
 
+# pressure-vessel
+export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
+
 # Steam
 alias steam='/bin/chard_steam'
 
