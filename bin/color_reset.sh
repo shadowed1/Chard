@@ -8,3 +8,4 @@ CYAN=$'\033[36m'
 BOLD=$'\033[1m'
 RESET=$'\033[0m'
 echo "${RESET}"
+echo
