@@ -362,11 +362,11 @@ fi
     sleep 0.1
     pulseaudio >/dev/null 2>&1 &
     sleep 0.1
-    chardwire >/dev/null 2>&1 &
+    chardwire 2>/dev/null &
     sleep 0.1
     xfce4-terminal >/dev/null 2>&1 &
     sleep 0.1
-    chard_launch_daemon >/dev/null 2>&1 &
+    chard_launch_daemon 2>/dev/null &
     sleep 0.1
     chard_sudo >/dev/null 2>&1 &
     sleep 0.1
