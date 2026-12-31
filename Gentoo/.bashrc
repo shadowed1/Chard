@@ -389,8 +389,7 @@ export XCURSOR_SIZE
 export XCURSOR_THEME
 
 # pressure-vessel
-export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
-
+export PRESSURE_VESSEL_BWRAP=/usr/local/bwrap-0.11/bin/bwrap
 # Steam
 alias steam='/bin/chard_steam'
 
