@@ -124,6 +124,12 @@ HOME=/$CHARD_HOME
 USER=$CHARD_USER
 export HOME=/$CHARD_HOME
 export USER=$CHARD_USER
+CHARD_BWRAP="/usr/local/bubblepatch/bin/bwrap"
+if [ -x "$CHARD_BWRAP" ]; then
+    export PATH="/usr/local/bubblepatch/bin:$PATH"
+    export PRESSURE_VESSEL_BWRAP="$CHARD_BWRAP"
+fi
+xhost +SI:localuser:$CHARD_USER >/dev/null 2>&1
 sudo chown root:root /opt/Heroic/chrome-sandbox
 sudo chmod 4755 /opt/Heroic/chrome-sandbox
 exec /usr/bin/heroic "$@"
