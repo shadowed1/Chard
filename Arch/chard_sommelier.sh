@@ -5,6 +5,7 @@ shopt -s nullglob
 wayland_sockets=("$XDG_RUNTIME_DIR"/wayland-*)
 shopt -u nullglob
 ARCH="$(uname -m)"
+CHARD_VERBOSE=0
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
@@ -116,8 +117,11 @@ CHARD_SOMMELIER_CMD='
     exec bash
 '
 
-"${SOMMELIER_CMD[@]}" -- bash -c "$CHARD_SOMMELIER_CMD" 2> >(grep -vE "$SUPPRESS_XKEYBOARD" >&2)
-
+if [ "${CHARD_VERBOSE:-0}" = "1" ]; then
+    "${SOMMELIER_CMD[@]}" -- bash -c "$CHARD_SOMMELIER_CMD"
+else
+    "${SOMMELIER_CMD[@]}" -- bash -c "$CHARD_SOMMELIER_CMD" 3>&2 2> >(grep -vE "$SUPPRESS_XKEYBOARD" >&3)
+fi
 error_color
 sudo setfacl -Rb /root 2>/dev/null
 killall -9 chardwire >/dev/null 2>&1
