@@ -148,7 +148,7 @@
                             sudo curl -fsSL "https://raw.githubusercontent.com/shadowed1/Chard/main/bin/chard_baguette.conf" -o "/etc/init/chard_baguette.conf"
                             sleep 0.05
                             if [ $? -ne 0 ] || [ ! -s "/etc/init/chard_baguette.conf" ]; then
-                                    echo "${RED}Failed to download chard_baguette.conf${RESET}"
+                                    echo "  ${RED}Failed to download chard_baguette.conf${RESET}"
                                 echo ""
                                 return 1
                             fi
@@ -218,11 +218,11 @@
                             if _remove_chrome_dev_flag "$CHROME_DEV_CONF" "--enable-features=EnableVariableRefreshRateAlwaysOn"; then
                                 chrome_dev_changed=1
                             fi
-                            echo "${MAGENTA}Skipping VRR setup.${RESET}"
+                            echo "  ${MAGENTA}Skipping VRR setup.${RESET}"
                             break
                             ;;
                         *)
-                            echo "${RED}Please answer Y/n.${RESET}"
+                            echo "  ${RED}Please answer Y/n.${RESET}"
                             ;;
                     esac
                 done
@@ -246,14 +246,14 @@
                             break
                             ;;
                         *)
-                            echo "${RED}Please answer Y/n.${RESET}"
+                            echo "  ${RED}Please answer Y/n.${RESET}"
                             ;;
                     esac
                 done
             fi
 
             if [ "$chrome_dev_changed" -eq 1 ]; then
-                echo "${RED}Reboot required for VRR / refresh rate changes to take effect.${RESET}"
+                echo "  ${RED}Reboot required for VRR / refresh rate changes to take effect.${RESET}"
             fi
         fi
 		echo "${MAGENTA}╚════════════════════════════════════════════════════════════════════════════════════════════════╝${RESET}"
