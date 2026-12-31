@@ -323,7 +323,7 @@ fi
 export LIBDECOR_PLUGIN_DIR=/nonexistent
 
 # pressure-vessel
-export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
+export PRESSURE_VESSEL_BWRAP=/usr/local/bwrap-0.11/bin/bwrap
 
 alias winegui='safe_wine'
 # KSP
