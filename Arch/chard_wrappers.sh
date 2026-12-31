@@ -21,6 +21,8 @@ export PATH=/usr/local/bubblepatch/bin:$PATH
 xhost +SI:localuser:root >/dev/null 2>&1
 exec sudo -u "$CHARD_USER" /bin/bash -c '
   XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
+  export PATH=/usr/local/bubblepatch/bin:$PATH
+  export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR}"
   PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
   export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
@@ -59,6 +61,8 @@ export PATH=/usr/local/bubblepatch/bin:$PATH
 xhost +SI:localuser:root >/dev/null 2>&1
 exec sudo -u "$CHARD_USER" /bin/bash -c '
   XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
+  export PATH=/usr/local/bubblepatch/bin:$PATH
+  export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR}"
   PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
   export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
@@ -124,11 +128,8 @@ HOME=/$CHARD_HOME
 USER=$CHARD_USER
 export HOME=/$CHARD_HOME
 export USER=$CHARD_USER
-CHARD_BWRAP="/usr/local/bubblepatch/bin/bwrap"
-if [ -x "$CHARD_BWRAP" ]; then
-    export PATH="/usr/local/bubblepatch/bin:$PATH"
-    export PRESSURE_VESSEL_BWRAP="$CHARD_BWRAP"
-fi
+export PATH=/usr/local/bubblepatch/bin:$PATH
+export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
 xhost +SI:localuser:$CHARD_USER >/dev/null 2>&1
 sudo chown root:root /opt/Heroic/chrome-sandbox
 sudo chmod 4755 /opt/Heroic/chrome-sandbox
@@ -234,6 +235,8 @@ export PATH=/usr/local/bubblepatch/bin:$PATH
 xhost +SI:localuser:root >/dev/null 2>&1
 exec sudo -u "$CHARD_USER" /bin/bash -c '
   XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
+  export PATH=/usr/local/bubblepatch/bin:$PATH
+  export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
   PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
   export PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
   export MOZ_CUBEB_FORCE_PULSE=1
@@ -306,6 +309,7 @@ export SteamReservedSpace_MB=0
 sudo chown -R $USER:1000 "$XDG_RUNTIME_DIR" 2>/dev/null
 STEAM_USER_HOME=$CHARD_HOME/.local/share/Steam
 export PATH=/usr/local/bubblepatch/bin:$PATH
+export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
 cd "/$CHARD_HOME"
 xhost +SI:localuser:$USER
 sudo setfacl -Rm u:$USER:rwx $XDG_RUNTIME_DIR 2>/dev/null
@@ -1105,6 +1109,8 @@ export USER=$CHARD_USER
 export PATH=/usr/local/bubblepatch/bin:$PATH
 xhost +SI:localuser:root >/dev/null 2>&1
 exec sudo -u "$CHARD_USER" /bin/bash -c '
+  export PATH=/usr/local/bubblepatch/bin:$PATH
+  export PRESSURE_VESSEL_BWRAP=/usr/local/bubblepatch/bin/bwrap
   XDG_RUNTIME_DIR=$(cat /.xdg_runtime_dir)
   export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR}"
   PULSE_SERVER=unix:$XDG_RUNTIME_DIR/pulse/native
