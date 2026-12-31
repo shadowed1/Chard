@@ -98,31 +98,56 @@ ALLOCATED_COUNT=$(echo "$ALLOCATED_CORES" | tr ',' '\n' | wc -l)
 
 TASKSET="taskset -c $ALLOCATED_CORES"
 MAKEOPTS="-j$ALLOCATED_COUNT"
+COMPRESSOPTS="-p$ALLOCATED_COUNT"
+XZOPTS="-T$ALLOCATED_COUNT"
 
 cat > "$SMRT_ENV_FILE" <<EOF
 # SMRT exports
 export SMRT_LAST_PCT=$PCT
 export TASKSET='taskset -c $ALLOCATED_CORES'
 export MAKEOPTS='-j$ALLOCATED_COUNT'
+export MAKEFLAGS='-j$ALLOCATED_COUNT'
 export EMERGE_DEFAULT_OPTS="--quiet-build=y --jobs=$ALLOCATED_COUNT --load-average=$ALLOCATED_COUNT"
 
 # Aliases
 EOF
 
-parallel_build_tools=(make emerge ninja scons meson cmake)
-compiler_tools=(gcc g++ cc ld)
+tools=(make emerge ninja scons pigz pbzip2 xz pxz gcc g++ cc ld tar gzip bzip2 rsync)
 
-for tool in "${parallel_build_tools[@]}"; do
-    if command -v "$tool" >/dev/null 2>&1; then
-        echo "alias $tool='${TASKSET} $tool $MAKEOPTS'" >> "$SMRT_ENV_FILE"
-    fi
+for tool in "${tools[@]}"; do
+    command -v "$tool" >/dev/null 2>&1 || continue
+    case "$tool" in
+        make|emerge|ninja|scons) echo "alias $tool='${TASKSET} $tool $MAKEOPTS'" >> "$SMRT_ENV_FILE" ;;
+        pigz|pbzip2)        echo "alias $tool='${TASKSET} $tool $COMPRESSOPTS'" >> "$SMRT_ENV_FILE" ;;
+        xz|pxz)             echo "alias $tool='${TASKSET} $tool $XZOPTS'" >> "$SMRT_ENV_FILE" ;;
+        *)                  echo "alias $tool='${TASKSET} $tool'" >> "$SMRT_ENV_FILE" ;;
+    esac
 done
 
-for tool in "${compiler_tools[@]}"; do
-    if command -v "$tool" >/dev/null 2>&1; then
-        echo "alias $tool='${TASKSET} $tool'" >> "$SMRT_ENV_FILE"
-    fi
-done
+cat >> "$SMRT_ENV_FILE" <<'EOF'
+
+# Wrappers
+meson() {
+    case "$1" in
+        compile|test) ${TASKSET} meson "$1" ${MAKEOPTS} "${@:2}" ;;
+        *)            ${TASKSET} meson "$@" ;;
+    esac
+}
+
+cmake() {
+    local args=() is_build=0 injected=0 arg
+    for arg in "$@"; do
+        [[ "$arg" == "--build" ]] && is_build=1
+        if [[ "$arg" == "--" && $is_build -eq 1 && $injected -eq 0 ]]; then
+            args+=(${MAKEOPTS})
+            injected=1
+        fi
+        args+=("$arg")
+    done
+    [[ $is_build -eq 1 && $injected -eq 0 ]] && args+=(${MAKEOPTS})
+    ${TASKSET} cmake "${args[@]}"
+}
+EOF
 
 source "$SMRT_ENV_FILE"
 

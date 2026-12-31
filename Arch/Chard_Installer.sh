@@ -926,7 +926,7 @@ FILES=(
     "Arch/chard_sommelier.sh|$CHARD_ROOT/bin/chard_sommelier|1"
     "bin/chard_scale.sh|$CHARD_ROOT/bin/chard_scale|1"
     "bin/wx|$CHARD_ROOT/bin/wx|1"
-    "Arch/SMRT.sh|$CHARD_ROOT/bin/SMRT|1"
+    "bin/SMRT.sh|$CHARD_ROOT/bin/SMRT|1"
     "bin/chard_mount|$CHARD_ROOT/bin/chard_mount|1"
     "bin/chard_unmount|$CHARD_ROOT/bin/chard_unmount|1"
     "Arch/chardsetup.sh|$CHARD_ROOT/bin/chardsetup|1"
