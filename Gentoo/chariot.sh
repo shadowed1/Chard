@@ -1309,7 +1309,7 @@ checkpoint_128() {
     echo "app-arch/lha lha" | sudo tee -a /etc/portage/package.license
     echo "app-arch/unrar unRAR" | sudo tee -a /etc/portage/package.license
     echo "app-arch/rar RAR" | sudo tee -a /etc/portage/package.license
-    retry_emerge "sudo -E emerge app-arch/p7zip"
+    retry_emerge "sudo -E emerge app-arch/7zip" # Thanks to Days for fixing this
     retry_emerge "sudo -E emerge app-arch/arj"
     retry_emerge "sudo -E emerge app-arch/lha"
     retry_emerge "sudo -E emerge app-arch/lzop"
