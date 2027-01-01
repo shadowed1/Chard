@@ -261,7 +261,7 @@ launch_app() {
     [ -z "$exec_raw" ] && { note "${RED}[chard_launch_daemon] empty Exec for: $desktop_file_id${RESET}"; return 1; }
 
     local exec_cmd=$(resolve_exec "$exec_raw")
-    note "${BLUE}[chard_launch_daemon] launching: ${BOLD}${name}${RESET} -> $exec_cmd"
+    note "${BLUE}[chard_launch_daemon] launching: ${BOLD}${name}${RESET} ${CYAN}->${RESET} ${GREEN}$exec_cmd ${RESET}"
 
     if [ "$DRY_RUN" = "1" ]; then
         return 0
