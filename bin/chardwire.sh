@@ -14,16 +14,23 @@ MUTED_FILE="$HOME/.chard_muted"
 HDMI_FILE="$HOME/.chard_hdmi"
 BLUETOOTH_FILE="$HOME/.chard_bluetooth"
 USB_FILE="$HOME/.chard_usb"
+DEVICE_FILE="$HOME/.chard_device"
 MIC_GAIN_FILE="$HOME/.chard_mic_gain"
 LAST_MIC_GAIN=""
 LAST_VOLUME=""
 LAST_MUTED=""
 LAST_DEVICE=""
 INTERVAL=5
+
 sleep 5
+
 get_active_device() {
     local device=""
     local device_type=""
+    if [ -f "$DEVICE_FILE" ]; then
+        device=$(cat "$DEVICE_FILE" 2>/dev/null | tr -d '\n')
+        [ -n "$device" ] && { echo "$device"; return; }
+    fi
 
     if [ -f "$HDMI_FILE" ]; then
         device=$(cat "$HDMI_FILE" 2>/dev/null | tr -d '\n')
@@ -141,6 +148,7 @@ FILES=(
     "$HOME/.chard_usb"
     "$HOME/.chard_muted"
     "$HOME/.chard_mic_gain"
+    "$DEVICE_FILE"
 )
 
 for f in "${FILES[@]}"; do
