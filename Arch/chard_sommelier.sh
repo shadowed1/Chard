@@ -105,7 +105,7 @@ CHARD_SOMMELIER_CMD='
     sleep 0.05
     xfce4-terminal >/dev/null 2>&1 &
     sleep 0.05
-    chard_launch_daemon 2>/dev/null
+    chard_launch_daemon 2>/dev/null &
     sleep 0.05
     chard_sudo >/dev/null 2>&1 &
     sleep 0.05
