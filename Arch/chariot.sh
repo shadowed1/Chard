@@ -430,9 +430,10 @@ retry_pacman() {
         echo
 
         if eval "$cmd"; then
+            echo
             echo "${GREEN}Package operation succeeded${RESET}"
             echo
-            sleep 0.1
+            sleep 0.05
             return 0
         else
             avail_kb=$(df -Pk "${CHARD_ROOT:-/}" 2>/dev/null | awk 'NR==2 {print $4}')
@@ -458,7 +459,7 @@ retry_pacman() {
                 sudo -E pacman -Fy --noconfirm 2>/dev/null
             else
                 echo "${RED}$max_retries attempts failed. Skipping this package.${RESET}"
-                sleep 0.1
+                sleep 0.05
                 return 1
             fi
         fi
