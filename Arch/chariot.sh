@@ -446,7 +446,9 @@ retry_pacman() {
             retry_count=$((retry_count + 1))
 
             if [ "$retry_count" -lt "$max_retries" ]; then
+                echo
                 echo "${YELLOW}Attempt $retry_count failed. Waiting ${wait_time}s before retry...${RESET}"
+                echo
                 sleep "$wait_time"
 
                 wait_time=$((wait_time * 2))
@@ -458,7 +460,9 @@ retry_pacman() {
                 sudo -E pacman -Syy --noconfirm 2>/dev/null
                 sudo -E pacman -Fy --noconfirm 2>/dev/null
             else
+                echo
                 echo "${RED}$max_retries attempts failed. Skipping this package.${RESET}"
+                echo
                 sleep 0.05
                 return 1
             fi
