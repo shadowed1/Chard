@@ -73,6 +73,7 @@ find_shared_downloads() {
     for p in \
         /mnt/chromeos/MyFiles/Downloads \
         /mnt/shared/MyFiles/Downloads \
+        /mnt/chromeos/shared/MyFiles/Downloads \
         /mnt/chromeos/MyFiles/Download \
         /mnt/shared/MyFiles/Download \
         /mnt/chromeos/Download ; do
