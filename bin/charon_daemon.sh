@@ -1,6 +1,6 @@
 #!/bin/bash
 # shadowed1
-# Charon daemon 1.1
+# Charon daemon 1.2
 # Tridirectional command bridge: Chard <-> ChromeOS <->  Crostini
 
 RED=$'\033[31m'
@@ -227,6 +227,7 @@ fi
 chown -R chronos:chronos "$CHARON_DIR" 2>/dev/null || true
 
 echo "${MODE}" > "$CHANNEL_FILE"
+echo "v3" > "$CHARON_DIR/.charon.cap" 2>/dev/null || true
 if [[ "${SPOOL_MODE:-0}" == "1" ]]; then echo "spool" > "$TRANSPORT_FILE"; else echo "fifo" > "$TRANSPORT_FILE"; fi
 printf '%s %s\n' "$$" "$(date +%s)" > "$HEARTBEAT_FILE"
 
@@ -246,6 +247,8 @@ execute_command() {
     local reply_fifo="$2"
     local tty_dev="$3"
     local cmd="$4"
+    local stdin_file="${5:-}"
+    local env_b64="${6:-}"
     local now=$(date +"%Y-%m-%d_%H-%M-%S ")
 
     if [[ "$token" != "$AUTH_TOKEN" ]]; then
@@ -272,7 +275,19 @@ execute_command() {
     local exit_code=0
 
     {
-        if [[ -n "$tty_dev" && -c "$tty_dev" ]]; then
+        if [[ "$MODE" == "host" ]]; then
+            [[ -n "$CHARD_ROOT" ]] && export CHARD_ROOT
+            [[ -n "$CHARD_HOME" ]] && export CHARD_HOME
+            [[ -n "$CHARD_USER" ]] && export CHARD_USER
+        fi
+        if [[ -n "$env_b64" ]]; then
+            while IFS= read -r -d '' e; do
+                [[ -n "$e" ]] && export "${e%%=*}"="${e#*=}"
+            done < <(printf '%s' "$env_b64" | base64 -d 2>/dev/null)
+        fi
+        if [[ -n "$stdin_file" && -s "$stdin_file" ]]; then
+            result=$(cat "$stdin_file" | /bin/bash -c "$cmd" 2>&1)
+        elif [[ -n "$tty_dev" && -c "$tty_dev" ]]; then
             result=$(/bin/bash -c "$cmd" <"$tty_dev" 2>&1)
         else
             result=$(/bin/bash -c "$cmd" 2>&1)
@@ -281,6 +296,7 @@ execute_command() {
         printf '%s\n' "$result"
         echo "__CHARD_EXIT__:$exit_code"
     } >"$reply_fifo" 2>/dev/null
+    [[ -n "$stdin_file" ]] && rm -f "$stdin_file"
 }
 
 read_request() {
@@ -363,7 +379,28 @@ while read_request; do
     req_tty="${rest%%|*}"
     req_cmd="${rest#*|}"
 
-    if [[ "$req_cmd" == b64:* ]]; then
+    CHARON_STDIN_FILE=""
+    b64_env=""
+    if [[ "$req_cmd" == v3:* ]]; then
+        rest="${req_cmd#v3:}"
+        b64_argv="${rest%%:*}"; rest="${rest#*:}"
+        b64_stdin="${rest%%:*}"; b64_env="${rest#*:}"
+        CHARON_ARGV=()
+        while IFS= read -r -d '' a; do CHARON_ARGV+=("$a"); done < <(printf '%s' "$b64_argv" | base64 -d 2>/dev/null)
+        if [[ -n "$b64_stdin" ]]; then
+            CHARON_STDIN_FILE=$(mktemp "${TMPDIR:-/tmp}/charon.stdin.XXXXXX" 2>/dev/null || true)
+            if [[ -n "$CHARON_STDIN_FILE" ]]; then
+                printf '%s' "$b64_stdin" | base64 -d >"$CHARON_STDIN_FILE" 2>/dev/null
+            fi
+        fi
+        if [[ ${#CHARON_ARGV[@]} -eq 1 ]]; then
+            req_cmd="${CHARON_ARGV[0]}"
+        elif [[ ${#CHARON_ARGV[@]} -gt 1 ]]; then
+            req_cmd=$(printf '%q ' "${CHARON_ARGV[@]}")
+        else
+            req_cmd=""
+        fi
+    elif [[ "$req_cmd" == b64:* ]]; then
         decoded=$(printf '%s' "${req_cmd#b64:}" | base64 -d 2>/dev/null)
         [[ -n "$decoded" ]] && req_cmd="$decoded"
     fi
@@ -373,7 +410,8 @@ while read_request; do
         continue
     fi
 
-    execute_command "$req_token" "$req_reply" "$req_tty" "$req_cmd" &
+    execute_command "$req_token" "$req_reply" "$req_tty" "$req_cmd" "$CHARON_STDIN_FILE" "$b64_env" &
+    CHARON_STDIN_FILE=""
 done
 
 echo "${RED}${NOW}[charon_daemon] Command stream closed, exiting. ${RESET}" >&2
