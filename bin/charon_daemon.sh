@@ -1,7 +1,7 @@
 #!/bin/bash
 # shadowed1
 # Charon daemon 1.2
-# Tridirectional command bridge: Chard <-> ChromeOS <->  Crostini
+# Tridirectional command bridge: Chard <-> ChromeOS <-> Crostini
 
 RED=$'\033[31m'
 GREEN=$'\033[32m'
