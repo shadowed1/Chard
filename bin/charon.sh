@@ -55,7 +55,8 @@ done
 
 VALID_DIRS=()
 for base in /home/chronos/user/MyFiles/Downloads "$HOME/MyFiles/Downloads" \
-            /mnt/chromeos/MyFiles/Downloads /mnt/shared/MyFiles/Downloads; do
+            /mnt/chromeos/MyFiles/Downloads /mnt/shared/MyFiles/Downloads \
+            /mnt/chromeos/shared/MyFiles/Downloads; do
     [[ -d "$base" || -L "$base" ]] || continue
     VALID_DIRS+=("$base/.charon" "$base/charon")
 done
@@ -163,9 +164,6 @@ if [[ "$do_status" == 1 ]]; then
     exit 0
 fi
 
-# Resolve --env entries: NAME=VALUE passes through; bare NAME copies the
-# value from charon's own environment (so `FOO=x charon --env FOO cmd` works
-# even though the shell would not expand $FOO in its own arguments).
 ENV_RESOLVED=()
 for e in "${ENV_FORWAR[@]}"; do
     if [[ "$e" == *=* ]]; then
@@ -177,7 +175,6 @@ for e in "${ENV_FORWAR[@]}"; do
     fi
 done
 
-# Capture stdin (heredoc / pipe) unless it is a tty and --stdin was not given.
 STDIN_FILE=""
 if [[ "$FORCE_STDIN" == 1 || ! -t 0 ]]; then
     STDIN_FILE=$(mktemp "${TMPDIR:-/tmp}/charon.stdin.XXXXXX") || STDIN_FILE=""
@@ -189,7 +186,6 @@ fi
 
 if [[ ${#CMD[@]} -eq 0 ]]; then
     if [[ -n "$STDIN_FILE" && -s "$STDIN_FILE" ]]; then
-        # Heredoc/pipe with no command: run bash on the provided stdin.
         CMD=(bash)
     else
         echo "${GREEN}[charon] usage: charon [--cros|--crosvm|--all] [--status] [--env NAME] [--stdin] <command>${RESET}"
@@ -206,8 +202,6 @@ fi
 
 run_on_channel() {
     CHARON_DIR="$1"
-
-    # Decide wire format: v3 if the daemon advertises it, else legacy.
     CAP=""
     [[ -f "$CHARON_DIR/.charon.cap" ]] && CAP=$(head -1 "$CHARON_DIR/.charon.cap" 2>/dev/null | tr -d '[:space:]')
 
